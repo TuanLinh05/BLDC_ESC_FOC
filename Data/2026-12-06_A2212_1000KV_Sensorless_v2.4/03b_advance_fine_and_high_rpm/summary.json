@@ -1,0 +1,72 @@
+{
+  "timestamp": "2026-12-06T23:07:02",
+  "aborted": "Excessive CLOSED_LOOP ZCD misses: 5 >= 5",
+  "cases": [
+    {
+      "tag": "d160_adv08_f2",
+      "duty_pm": 160,
+      "advance_deg": 8,
+      "rpm_mean": 3821.7,
+      "rpm_stdev": 143.0,
+      "itot_ma": 206.2,
+      "zcd_lock_avg": 4.6,
+      "zcd_lock_max": 15,
+      "zcd_miss_frac_pct": 16.7
+    },
+    {
+      "tag": "d160_adv10_f2",
+      "duty_pm": 160,
+      "advance_deg": 10,
+      "rpm_mean": 3775.9,
+      "rpm_stdev": 171.5,
+      "itot_ma": 327.1,
+      "zcd_lock_avg": 29.0,
+      "zcd_lock_max": 214,
+      "zcd_miss_frac_pct": 13.3
+    },
+    {
+      "tag": "d160_adv12_f2",
+      "duty_pm": 160,
+      "advance_deg": 12,
+      "rpm_mean": 3977.9,
+      "rpm_stdev": 159.3,
+      "itot_ma": 273.3,
+      "zcd_lock_avg": 4.7,
+      "zcd_lock_max": 11,
+      "zcd_miss_frac_pct": 11.7
+    },
+    {
+      "tag": "d160_adv14_f2",
+      "duty_pm": 160,
+      "advance_deg": 14,
+      "rpm_mean": 4047.6,
+      "rpm_stdev": 177.3,
+      "itot_ma": 297.5,
+      "zcd_lock_avg": 9.6,
+      "zcd_lock_max": 41,
+      "zcd_miss_frac_pct": 8.5
+    },
+    {
+      "tag": "d240_adv12_f2",
+      "duty_pm": 240,
+      "advance_deg": 12,
+      "rpm_mean": 5800.6,
+      "rpm_stdev": 176.7,
+      "itot_ma": 4086.7,
+      "zcd_lock_avg": 1.6,
+      "zcd_lock_max": 5,
+      "zcd_miss_frac_pct": 25.0
+    },
+    {
+      "tag": "d260_adv12_f2",
+      "duty_pm": 260,
+      "advance_deg": 12,
+      "rpm_mean": 6235.2,
+      "rpm_stdev": 270.6,
+      "itot_ma": 2003.4,
+      "zcd_lock_avg": 1.3,
+      "zcd_lock_max": 3,
+      "zcd_miss_frac_pct": 32.2
+    }
+  ]
+}

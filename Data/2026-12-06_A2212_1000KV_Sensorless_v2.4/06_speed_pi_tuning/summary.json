@@ -1,0 +1,264 @@
+{
+  "timestamp": "2026-12-06T23:08:02",
+  "plant_model": {
+    "K_rpm_per_permille": 27.341,
+    "D0_permille": 25.7,
+    "tau_sym_ms": 196.0,
+    "tau_up_ms": 160.0,
+    "tau_dn_ms": 230.0
+  },
+  "runs": [
+    {
+      "name": "01_baseline_kp25_ki80_adv05",
+      "kp_milli": 25,
+      "ki_milli": 80,
+      "advance_deg": 5,
+      "startup_to_closed_s": 0.75,
+      "aborted": null,
+      "n_tel_frames": 930,
+      "n_sl_frames": 930,
+      "steps": [
+        {
+          "tag": "rpm_2200_init",
+          "target_rpm": 2200,
+          "ss_rpm_mean": 2216.5,
+          "ss_err_rpm": 16.5,
+          "ss_rpm_stdev": 66.1,
+          "ss_duty_stdev_pm": 0.91,
+          "overshoot_rpm": 84,
+          "t_settle_s": 1.344,
+          "zcd_lock_max": 33,
+          "zcd_miss_frac_pct": 10.0
+        },
+        {
+          "tag": "rpm_3200_up",
+          "target_rpm": 3200,
+          "ss_rpm_mean": 3197.0,
+          "ss_err_rpm": -3.0,
+          "ss_rpm_stdev": 153.7,
+          "ss_duty_stdev_pm": 1.53,
+          "overshoot_rpm": 327,
+          "t_settle_s": 2.437,
+          "zcd_lock_max": 27,
+          "zcd_miss_frac_pct": 18.6
+        },
+        {
+          "tag": "rpm_4200_up",
+          "target_rpm": 4200,
+          "ss_rpm_mean": 4171.4,
+          "ss_err_rpm": -28.6,
+          "ss_rpm_stdev": 172.7,
+          "ss_duty_stdev_pm": 1.71,
+          "overshoot_rpm": 321,
+          "t_settle_s": 2.406,
+          "zcd_lock_max": 5,
+          "zcd_miss_frac_pct": 15.0
+        },
+        {
+          "tag": "rpm_2600_dn",
+          "target_rpm": 2600,
+          "ss_rpm_mean": 2611.5,
+          "ss_err_rpm": 11.5,
+          "ss_rpm_stdev": 74.3,
+          "ss_duty_stdev_pm": 0.88,
+          "overshoot_rpm": 111,
+          "t_settle_s": 2.11,
+          "zcd_lock_max": 17,
+          "zcd_miss_frac_pct": 13.3
+        },
+        {
+          "tag": "rpm_3600_up",
+          "target_rpm": 3600,
+          "ss_rpm_mean": 3562.0,
+          "ss_err_rpm": -38.0,
+          "ss_rpm_stdev": 137.8,
+          "ss_duty_stdev_pm": 1.48,
+          "overshoot_rpm": 293,
+          "t_settle_s": 2.031,
+          "zcd_lock_max": 5,
+          "zcd_miss_frac_pct": 16.7
+        },
+        {
+          "tag": "rpm_2000_dn",
+          "target_rpm": 2000,
+          "ss_rpm_mean": 2035.0,
+          "ss_err_rpm": 35.0,
+          "ss_rpm_stdev": 69.5,
+          "ss_duty_stdev_pm": 0.95,
+          "overshoot_rpm": 72,
+          "t_settle_s": 1.485,
+          "zcd_lock_max": 21,
+          "zcd_miss_frac_pct": 3.3
+        }
+      ]
+    },
+    {
+      "name": "02_imc_kp28_ki145_adv10",
+      "kp_milli": 28,
+      "ki_milli": 145,
+      "advance_deg": 10,
+      "startup_to_closed_s": 0.703,
+      "aborted": null,
+      "n_tel_frames": 930,
+      "n_sl_frames": 930,
+      "steps": [
+        {
+          "tag": "rpm_2200_init",
+          "target_rpm": 2200,
+          "ss_rpm_mean": 2201.7,
+          "ss_err_rpm": 1.7,
+          "ss_rpm_stdev": 137.2,
+          "ss_duty_stdev_pm": 2.06,
+          "overshoot_rpm": 232,
+          "t_settle_s": 2.485,
+          "zcd_lock_max": 480,
+          "zcd_miss_frac_pct": 8.3
+        },
+        {
+          "tag": "rpm_3200_up",
+          "target_rpm": 3200,
+          "ss_rpm_mean": 3205.5,
+          "ss_err_rpm": 5.5,
+          "ss_rpm_stdev": 132.5,
+          "ss_duty_stdev_pm": 1.13,
+          "overshoot_rpm": 209,
+          "t_settle_s": 2.468,
+          "zcd_lock_max": 507,
+          "zcd_miss_frac_pct": 0.0
+        },
+        {
+          "tag": "rpm_4200_up",
+          "target_rpm": 4200,
+          "ss_rpm_mean": 4196.7,
+          "ss_err_rpm": -3.3,
+          "ss_rpm_stdev": 170.3,
+          "ss_duty_stdev_pm": 1.6,
+          "overshoot_rpm": 469,
+          "t_settle_s": 2.36,
+          "zcd_lock_max": 177,
+          "zcd_miss_frac_pct": 25.0
+        },
+        {
+          "tag": "rpm_2600_dn",
+          "target_rpm": 2600,
+          "ss_rpm_mean": 2592.7,
+          "ss_err_rpm": -7.3,
+          "ss_rpm_stdev": 103.5,
+          "ss_duty_stdev_pm": 1.08,
+          "overshoot_rpm": 368,
+          "t_settle_s": 2.031,
+          "zcd_lock_max": 339,
+          "zcd_miss_frac_pct": 0.0
+        },
+        {
+          "tag": "rpm_3600_up",
+          "target_rpm": 3600,
+          "ss_rpm_mean": 3595.2,
+          "ss_err_rpm": -4.8,
+          "ss_rpm_stdev": 165.1,
+          "ss_duty_stdev_pm": 1.47,
+          "overshoot_rpm": 325,
+          "t_settle_s": 2.484,
+          "zcd_lock_max": 41,
+          "zcd_miss_frac_pct": 5.0
+        },
+        {
+          "tag": "rpm_2000_dn",
+          "target_rpm": 2000,
+          "ss_rpm_mean": 2011.2,
+          "ss_err_rpm": 11.2,
+          "ss_rpm_stdev": 140.6,
+          "ss_duty_stdev_pm": 1.76,
+          "overshoot_rpm": 154,
+          "t_settle_s": 2.39,
+          "zcd_lock_max": 311,
+          "zcd_miss_frac_pct": 5.0
+        }
+      ]
+    },
+    {
+      "name": "03_imc_fast_kp38_ki200_adv10",
+      "kp_milli": 38,
+      "ki_milli": 200,
+      "advance_deg": 10,
+      "startup_to_closed_s": 0.719,
+      "aborted": null,
+      "n_tel_frames": 930,
+      "n_sl_frames": 930,
+      "steps": [
+        {
+          "tag": "rpm_2200_init",
+          "target_rpm": 2200,
+          "ss_rpm_mean": 2210.2,
+          "ss_err_rpm": 10.2,
+          "ss_rpm_stdev": 120.8,
+          "ss_duty_stdev_pm": 2.13,
+          "overshoot_rpm": 219,
+          "t_settle_s": 2.406,
+          "zcd_lock_max": 156,
+          "zcd_miss_frac_pct": 0.0
+        },
+        {
+          "tag": "rpm_3200_up",
+          "target_rpm": 3200,
+          "ss_rpm_mean": 3195.9,
+          "ss_err_rpm": -4.1,
+          "ss_rpm_stdev": 132.4,
+          "ss_duty_stdev_pm": 1.04,
+          "overshoot_rpm": 301,
+          "t_settle_s": 2.375,
+          "zcd_lock_max": 636,
+          "zcd_miss_frac_pct": 0.0
+        },
+        {
+          "tag": "rpm_4200_up",
+          "target_rpm": 4200,
+          "ss_rpm_mean": 4172.0,
+          "ss_err_rpm": -28.0,
+          "ss_rpm_stdev": 167.2,
+          "ss_duty_stdev_pm": 2.3,
+          "overshoot_rpm": 530,
+          "t_settle_s": 2.375,
+          "zcd_lock_max": 408,
+          "zcd_miss_frac_pct": 25.0
+        },
+        {
+          "tag": "rpm_2600_dn",
+          "target_rpm": 2600,
+          "ss_rpm_mean": 2580.8,
+          "ss_err_rpm": -19.2,
+          "ss_rpm_stdev": 120.3,
+          "ss_duty_stdev_pm": 1.45,
+          "overshoot_rpm": 378,
+          "t_settle_s": 2.485,
+          "zcd_lock_max": 738,
+          "zcd_miss_frac_pct": 0.0
+        },
+        {
+          "tag": "rpm_3600_up",
+          "target_rpm": 3600,
+          "ss_rpm_mean": 3623.1,
+          "ss_err_rpm": 23.1,
+          "ss_rpm_stdev": 170.0,
+          "ss_duty_stdev_pm": 2.31,
+          "overshoot_rpm": 325,
+          "t_settle_s": 2.453,
+          "zcd_lock_max": 131,
+          "zcd_miss_frac_pct": 5.0
+        },
+        {
+          "tag": "rpm_2000_dn",
+          "target_rpm": 2000,
+          "ss_rpm_mean": 2023.0,
+          "ss_err_rpm": 23.0,
+          "ss_rpm_stdev": 134.0,
+          "ss_duty_stdev_pm": 2.21,
+          "overshoot_rpm": 185,
+          "t_settle_s": 2.438,
+          "zcd_lock_max": 281,
+          "zcd_miss_frac_pct": 5.0
+        }
+      ]
+    }
+  ]
+}

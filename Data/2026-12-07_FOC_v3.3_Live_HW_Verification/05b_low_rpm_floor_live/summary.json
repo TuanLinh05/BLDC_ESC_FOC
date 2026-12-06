@@ -1,0 +1,126 @@
+{
+  "Ortega": {
+    "min_locked_rpm": 648.4,
+    "aborted": null,
+    "points": [
+      {
+        "target_rpm": 2000,
+        "rpm_mean": 2021.4,
+        "rpm_stdev": 55.0,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 1500,
+        "rpm_mean": 1503.1,
+        "rpm_stdev": 49.6,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 1200,
+        "rpm_mean": 1207,
+        "rpm_stdev": 52.6,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 1000,
+        "rpm_mean": 1009.1,
+        "rpm_stdev": 49.5,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 850,
+        "rpm_mean": 859.8,
+        "rpm_stdev": 50.0,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 750,
+        "rpm_mean": 713.8,
+        "rpm_stdev": 58.0,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 650,
+        "rpm_mean": 648.4,
+        "rpm_stdev": 66.8,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 550,
+        "rpm_mean": 551.4,
+        "rpm_stdev": 61.3,
+        "locked_pct": 35.0,
+        "aborted": null
+      }
+    ]
+  },
+  "SMO": {
+    "min_locked_rpm": 549.6,
+    "aborted": null,
+    "points": [
+      {
+        "target_rpm": 2000,
+        "rpm_mean": 2017.1,
+        "rpm_stdev": 37.2,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 1500,
+        "rpm_mean": 1497.7,
+        "rpm_stdev": 18.9,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 1200,
+        "rpm_mean": 1194.6,
+        "rpm_stdev": 21.2,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 1000,
+        "rpm_mean": 997.9,
+        "rpm_stdev": 18.9,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 850,
+        "rpm_mean": 846.6,
+        "rpm_stdev": 18.7,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 750,
+        "rpm_mean": 745.6,
+        "rpm_stdev": 22.3,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 650,
+        "rpm_mean": 645.1,
+        "rpm_stdev": 23.5,
+        "locked_pct": 100.0,
+        "aborted": null
+      },
+      {
+        "target_rpm": 550,
+        "rpm_mean": 549.6,
+        "rpm_stdev": 21.7,
+        "locked_pct": 94.3,
+        "aborted": null
+      }
+    ]
+  }
+}

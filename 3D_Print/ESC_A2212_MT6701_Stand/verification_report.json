@@ -1,0 +1,162 @@
+{
+  "parts": {
+    "01_Khung_Ray_Trai": {
+      "qty": 1,
+      "bbox_mm": [
+        57.0,
+        212.4,
+        12.0
+      ],
+      "volume_cm3_each": 77.77,
+      "watertight": true,
+      "overhang_gt45_pct": 0.08,
+      "print_orientation": "Outer face (-X) flat on bed",
+      "color": "#2f5d7c"
+    },
+    "02_Khung_Ray_Phai": {
+      "qty": 1,
+      "bbox_mm": [
+        57.0,
+        212.4,
+        12.0
+      ],
+      "volume_cm3_each": 77.87,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Outer face (+X) flat on bed",
+      "color": "#2f5d7c"
+    },
+    "03_Thanh_Giang_Day": {
+      "qty": 2,
+      "bbox_mm": [
+        158.8,
+        18.0,
+        10.0
+      ],
+      "volume_cm3_each": 27.9,
+      "watertight": true,
+      "overhang_gt45_pct": 0.77,
+      "print_orientation": "Flat on Z=0, captive nut slots UP",
+      "color": "#467599"
+    },
+    "04_Tru_A_Tang_Tren": {
+      "qty": 2,
+      "bbox_mm": [
+        142.0,
+        90.0,
+        16.0
+      ],
+      "volume_cm3_each": 72.52,
+      "watertight": true,
+      "overhang_gt45_pct": 0.2,
+      "print_orientation": "Outer face flat on bed (symmetric Left=Right!)",
+      "color": "#d97b29"
+    },
+    "05_Tam_Ga_Motor_A2212": {
+      "qty": 1,
+      "bbox_mm": [
+        180.8,
+        58.0,
+        10.5
+      ],
+      "volume_cm3_each": 66.15,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Top motor face flat DOWN on bed -> counterbores & ribs UP",
+      "color": "#c44536"
+    },
+    "06_Khay_Cam_Bien_MT6701": {
+      "qty": 1,
+      "bbox_mm": [
+        55.0,
+        42.0,
+        9.0
+      ],
+      "volume_cm3_each": 6.67,
+      "watertight": true,
+      "overhang_gt45_pct": 4.66,
+      "print_orientation": "Flat bottom on bed -> 23x23 pocket UP",
+      "color": "#2e8b57"
+    },
+    "07_Chot_Chan_Board": {
+      "qty": 1,
+      "bbox_mm": [
+        9.0,
+        5.6,
+        12.2
+      ],
+      "volume_cm3_each": 0.3,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat cap DOWN on bed -> 0% overhang!",
+      "color": "#e0a04c"
+    },
+    "08_Dem_MT6701_0p5mm": {
+      "qty": 4,
+      "bbox_mm": [
+        10.0,
+        10.0,
+        0.5
+      ],
+      "volume_cm3_each": 0.03,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat on bed (+0.5 mm air-gap tuning shim)",
+      "color": "#7b8a8b"
+    },
+    "09_Dem_MT6701_1p0mm_1vach": {
+      "qty": 4,
+      "bbox_mm": [
+        9.95,
+        10.0,
+        1.0
+      ],
+      "volume_cm3_each": 0.07,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat on bed (+1.0 mm air-gap tuning shim, 1 edge notch)",
+      "color": "#7b8a8b"
+    },
+    "10_Vong_Dem_Motor_M3_2mm": {
+      "qty": 4,
+      "bbox_mm": [
+        5.8,
+        5.8,
+        2.0
+      ],
+      "volume_cm3_each": 0.03,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat on bed (optional spacer if using M3x8 motor screws)",
+      "color": "#95a5a6"
+    },
+    "11_Vong_Dem_Cach_Dien_M2": {
+      "qty": 4,
+      "bbox_mm": [
+        4.8,
+        4.8,
+        0.8
+      ],
+      "volume_cm3_each": 0.01,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat on bed (insulating washers under M2 heads on MT6701)",
+      "color": "#95a5a6"
+    }
+  },
+  "collisions": [],
+  "z_stack_mm": {
+    "esc_pcb_bot": 50.0,
+    "esc_pcb_top": 51.6,
+    "carrier_bot": 133.0,
+    "mt6701_pcb_bot": 139.00000000000003,
+    "mt6701_pcb_top": 140.60000000000002,
+    "mt6701_ic_top": 142.3,
+    "motor_deck_bot": 142.0,
+    "magnet_bot": 143.4,
+    "motor_base_top": 148.0,
+    "magnetic_air_gap": 1.1,
+    "emi_vertical_gap_pcb_to_carrier": 81.4,
+    "emi_vertical_gap_pcb_to_ic": 90.7
+  }
+}

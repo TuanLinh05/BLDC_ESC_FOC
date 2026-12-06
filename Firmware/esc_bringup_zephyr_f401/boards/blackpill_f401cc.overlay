@@ -1,0 +1,185 @@
+/*
+ * DeviceTree Overlay — ESC_BTL_01122026 (STM32F401CCU6 WeAct Black Pill, Zephyr 3.7.0)
+ *
+ * Pinout verified directly against ESC_BTL_01122026.SchDoc / .NET:
+ *   - PA0..PA3 : ADC1_IN0..3 (INA240A1DR I_U, I_V, I_W, I_Total)
+ *   - PA4..PA7 : ADC1_IN4..7 (10k/2.4k dividers U_12V, U_U, U_V, U_W)
+ *   - PA8..PA10: HI_U, HI_V, HI_W (TIM1_CH1/2/3 -> TC4428A IN_A inverting -> IRF4905 P-FET)
+ *   - PB13..15 : LO_U, LO_V, LO_W (TIM1_CH1N/2N/3N -> TC4428A IN_B -> IRF3205 N-FET)
+ *   - PB1,PB8,PB9: ZCD_U, ZCD_V, ZCD_W (LM339DR open-collector + 4.7k pull-up to 3V3)
+ *   - PA11/PA12: Native USB Type-C CDC ACM Virtual COM Port (ALL physical UARTs DISABLED)
+ *   - PC13     : Onboard WeAct User LED (Active LOW)
+ *   - PB6/PB7  : Header J1 (I2C1 reserved for future MT6701/OLED — disabled for Stage 1-4)
+ */
+
+#include <zephyr/dt-bindings/adc/adc.h>
+
+/ {
+	/* Remove Black Pill KEY button on PA0 (default PULL_UP conflicts with ADC1_IN0 I_U!) */
+	/delete-node/ gpio_keys;
+
+	aliases {
+		/delete-property/ sw0;
+	};
+
+	chosen {
+		zephyr,code-partition = &code_partition;
+		/delete-property/ zephyr,console;
+		/delete-property/ zephyr,shell-uart;
+	};
+
+	zephyr,user {
+		io-channels = <&adc1 0>, <&adc1 1>, <&adc1 2>, <&adc1 3>,
+			      <&adc1 4>, <&adc1 5>, <&adc1 6>, <&adc1 7>;
+
+		zcd-u-gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+		zcd-v-gpios = <&gpiob 8 GPIO_ACTIVE_HIGH>;
+		zcd-w-gpios = <&gpiob 9 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+&flash0 {
+	/delete-node/ partitions;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		/* Sectors 0..4 (128 KB): Zephyr ESC Bring-Up firmware */
+		code_partition: partition@0 {
+			label = "code";
+			reg = <0x00000000 0x00020000>;
+		};
+
+		/* Sector 5 (128 KB): Reserved for future calibration NVS */
+		storage_partition: partition@20000 {
+			label = "storage";
+			reg = <0x00020000 0x00020000>;
+		};
+	};
+};
+
+/* Disable ALL physical UARTs (PA9/PA10 are HI_V/HI_W; PA2/PA3 are I_W/I_Total!) */
+&usart1 {
+	status = "disabled";
+};
+
+&usart2 {
+	status = "disabled";
+};
+
+&usart6 {
+	status = "disabled";
+};
+
+/* Disable SPI1 (frees PA4..PA7 for ADC1_IN4..7 voltage dividers) */
+&spi1 {
+	status = "disabled";
+};
+
+/* Disable I2C1 (default DTS maps I2C1 to PB8/PB9 which are ZCD_V/ZCD_W; MT6701 not used yet) */
+&i2c1 {
+	status = "disabled";
+};
+
+/* Disable TIM4 (default DTS maps PWM4 to PB6/PB7 header J1) */
+&timers4 {
+	status = "disabled";
+};
+
+/* Keep TIM1 node disabled in Zephyr driver so hw_esc_power.c owns TIM1 + BDTR dead-time directly via LL */
+&timers1 {
+	status = "disabled";
+};
+
+&vbat {
+	status = "disabled";
+};
+
+/* ADC1: PA0..PA7 (12-bit, ADCCLK = 84/4 = 21 MHz, 144-cycle sample ~7.5 us/ch) */
+&adc1 {
+	pinctrl-0 = <&adc1_in0_pa0 &adc1_in1_pa1 &adc1_in2_pa2 &adc1_in3_pa3
+		     &adc1_in4_pa4 &adc1_in5_pa5 &adc1_in6_pa6 &adc1_in7_pa7>;
+	pinctrl-names = "default";
+	st,adc-clock-source = <SYNC>;
+	st,adc-prescaler = <4>;
+	vref-mv = <3300>;
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+	channel@1 {
+		reg = <1>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+	channel@2 {
+		reg = <2>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+	channel@3 {
+		reg = <3>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+	channel@4 {
+		reg = <4>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+	channel@5 {
+		reg = <5>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+	channel@6 {
+		reg = <6>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+	channel@7 {
+		reg = <7>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_TICKS, 144)>;
+		zephyr,resolution = <12>;
+	};
+};
+
+/* Internal VREFINT sensor for true VDDA measurement */
+&vref {
+	status = "okay";
+};
+
+/* Hardware Independent Watchdog (IWDG) */
+&iwdg {
+	status = "okay";
+};
+
+/* Native USB Type-C CDC ACM Virtual COM Port (PA11/PA12) */
+&zephyr_udc0 {
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};

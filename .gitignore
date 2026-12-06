@@ -1,0 +1,36 @@
+# Altium Designer auto-backups, previews, logs, and excluded folders
+Hardware/Backup/
+Hardware/Ref/
+Hardware/ESC_BTL_3112026/
+**/History/
+**/__Previews/
+**/Project Logs for */
+*.PrjPcbStructure
+*.SchDocPreview
+*.PcbDocPreview
+*.log
+*.LOG
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Zephyr / CMake / compiler temporary build outputs
+build/
+**/build/
+*.o
+*.obj
+*.a
+*.exe
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

@@ -1,0 +1,85 @@
+{
+  "flux_fit": {
+    "psi_f_uwb": 895.1,
+    "v_intercept_mv": 22.5,
+    "kv_ll_peak_rpm_per_v": 879.9,
+    "kv_ll_rms_rpm_per_v": 1244.4
+  },
+  "ident_1200ns": {
+    "i1_ma": 854.2,
+    "v1_mv": 420.2,
+    "i2_ma": 1909.1,
+    "v2_mv": 518,
+    "rs_mohm": 92.71,
+    "vdt_intercept_mv": 341.0,
+    "obs_dt_frac_est": 0.0213
+  },
+  "envelope": {
+    "six_step_min_rpm": 1691,
+    "six_step_max_rpm": 6400,
+    "foc_v32_tuned_min_rpm": 738.8,
+    "foc_v32_tuned_max_rpm": 8501.4
+  },
+  "best_pi_comparison": {
+    "six_step_best_imc": {
+      "name": "02_imc_kp28_ki145_adv10",
+      "ss_mae_rpm": 17.1,
+      "avg_rpm_stdev": 141.5,
+      "avg_rise_10_90_s": 0.302
+    },
+    "foc_v32_default": {
+      "name": "01_v32_default_f1200_kp2000_ki12000",
+      "ss_mae_rpm": 6.4,
+      "avg_rpm_stdev": 93.5,
+      "avg_rise_10_90_s": 0.034,
+      "max_overshoot_rpm": 623,
+      "max_vbus_mv": 13092
+    },
+    "foc_v32_best_tuned": {
+      "name": "02_flux854_kp2000_ki12000",
+      "ss_mae_rpm": 1.8,
+      "avg_rpm_stdev": 26.5,
+      "avg_rise_10_90_s": 0.028,
+      "max_overshoot_rpm": 557,
+      "max_vbus_mv": 13113
+    }
+  },
+  "all_foc_pi_runs": [
+    {
+      "name": "01_v32_default_f1200_kp2000_ki12000",
+      "ss_mae_rpm": 6.4,
+      "avg_rpm_stdev": 93.5,
+      "avg_rise_10_90_s": 0.034,
+      "max_overshoot_rpm": 623,
+      "max_vbus_mv": 13092,
+      "aborted": null
+    },
+    {
+      "name": "02_flux854_kp2000_ki12000",
+      "ss_mae_rpm": 1.8,
+      "avg_rpm_stdev": 26.5,
+      "avg_rise_10_90_s": 0.028,
+      "max_overshoot_rpm": 557,
+      "max_vbus_mv": 13113,
+      "aborted": null
+    },
+    {
+      "name": "03_flux854_kp3500_ki24000_fast",
+      "ss_mae_rpm": 1.8,
+      "avg_rpm_stdev": 29.0,
+      "avg_rise_10_90_s": 0.01,
+      "max_overshoot_rpm": 393,
+      "max_vbus_mv": 13444,
+      "aborted": null
+    },
+    {
+      "name": "04_flux854_kp1400_ki9000_smooth",
+      "ss_mae_rpm": 2.4,
+      "avg_rpm_stdev": 26.1,
+      "avg_rise_10_90_s": 0.031,
+      "max_overshoot_rpm": 697,
+      "max_vbus_mv": 12850,
+      "aborted": null
+    }
+  ]
+}

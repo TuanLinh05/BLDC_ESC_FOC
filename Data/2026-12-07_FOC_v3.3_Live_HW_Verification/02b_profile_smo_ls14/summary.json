@@ -1,0 +1,61 @@
+{
+  "aborted": null,
+  "mae_rpm": 13.57,
+  "avg_stdev_rpm": 21.4,
+  "plateaus": [
+    {
+      "target_rpm": 2200,
+      "rpm_mean": 2201.4,
+      "rpm_err": 1.4,
+      "rpm_stdev": 25.7,
+      "iq_stdev_ma": 710.5,
+      "p_in_w": 2.581,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 3200,
+      "rpm_mean": 3186.1,
+      "rpm_err": -13.9,
+      "rpm_stdev": 24.9,
+      "iq_stdev_ma": 940.9,
+      "p_in_w": 4.327,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 4200,
+      "rpm_mean": 4178.7,
+      "rpm_err": -21.3,
+      "rpm_stdev": 21.5,
+      "iq_stdev_ma": 1066.0,
+      "p_in_w": 4.202,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 2600,
+      "rpm_mean": 2587.1,
+      "rpm_err": -12.9,
+      "rpm_stdev": 15.9,
+      "iq_stdev_ma": 669.6,
+      "p_in_w": 2.706,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 3600,
+      "rpm_mean": 3580.0,
+      "rpm_err": -20.0,
+      "rpm_stdev": 25.8,
+      "iq_stdev_ma": 1207.9,
+      "p_in_w": 2.121,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 2000,
+      "rpm_mean": 1988.1,
+      "rpm_err": -11.9,
+      "rpm_stdev": 14.6,
+      "iq_stdev_ma": 802.5,
+      "p_in_w": 2.838,
+      "locked_pct": 100.0
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "observer": "SMO",
+  "sensor": 3,
+  "cfg": [
+    "OK,FOC_CFG"
+  ],
+  "pi": [
+    "OK,FOC_PI"
+  ],
+  "adv": [
+    "OK,FOC_ADV"
+  ],
+  "aborted": null,
+  "mae_rpm": 12.57,
+  "avg_stdev_rpm": 22.67,
+  "vbus_peak_mv": 12064,
+  "vbus_min_mv": 11940,
+  "plateaus": [
+    {
+      "target_rpm": 2200,
+      "rpm_mean": 2193,
+      "rpm_err": -7,
+      "rpm_stdev": 20.9,
+      "vbus_mean_mv": 11996.4,
+      "vbus_max_mv": 12064,
+      "vbus_min_mv": 11940,
+      "itot_mean_ma": 210.5,
+      "p_in_w": 2.525,
+      "id_mean_ma": -92.2,
+      "iq_mean_ma": 34.2,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 3200,
+      "rpm_mean": 3188.2,
+      "rpm_err": -11.8,
+      "rpm_stdev": 20.8,
+      "vbus_mean_mv": 11990.1,
+      "vbus_max_mv": 12033,
+      "vbus_min_mv": 11966,
+      "itot_mean_ma": 298.3,
+      "p_in_w": 3.576,
+      "id_mean_ma": 240.7,
+      "iq_mean_ma": 383.5,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 4200,
+      "rpm_mean": 4180.7,
+      "rpm_err": -19.3,
+      "rpm_stdev": 33.0,
+      "vbus_mean_mv": 11986.1,
+      "vbus_max_mv": 12033,
+      "vbus_min_mv": 11951,
+      "itot_mean_ma": 248.3,
+      "p_in_w": 2.976,
+      "id_mean_ma": -37.4,
+      "iq_mean_ma": 463.7,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 2600,
+      "rpm_mean": 2585.8,
+      "rpm_err": -14.2,
+      "rpm_stdev": 23.6,
+      "vbus_mean_mv": 11994.2,
+      "vbus_max_mv": 12033,
+      "vbus_min_mv": 11956,
+      "itot_mean_ma": 208.1,
+      "p_in_w": 2.496,
+      "id_mean_ma": -57.7,
+      "iq_mean_ma": 112.1,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 3600,
+      "rpm_mean": 3586.0,
+      "rpm_err": -14.0,
+      "rpm_stdev": 23.3,
+      "vbus_mean_mv": 11984.0,
+      "vbus_max_mv": 12044,
+      "vbus_min_mv": 11940,
+      "itot_mean_ma": 428.0,
+      "p_in_w": 5.129,
+      "id_mean_ma": 73.8,
+      "iq_mean_ma": 409.9,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 2000,
+      "rpm_mean": 1990.9,
+      "rpm_err": -9.1,
+      "rpm_stdev": 14.4,
+      "vbus_mean_mv": 12000.3,
+      "vbus_max_mv": 12054,
+      "vbus_min_mv": 11982,
+      "itot_mean_ma": 231.4,
+      "p_in_w": 2.777,
+      "id_mean_ma": 15.7,
+      "iq_mean_ma": -21.4,
+      "locked_pct": 100.0
+    }
+  ],
+  "ccw_3000": {
+    "cmd": [
+      "OK,FOC_RPM"
+    ],
+    "aborted": null,
+    "rpm_mean": -2991.5,
+    "rpm_stdev": 29.8,
+    "p_in_w": 2.267,
+    "locked_pct": 100.0
+  }
+}

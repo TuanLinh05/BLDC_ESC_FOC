@@ -1,0 +1,13 @@
+{
+  "board": "blackpill_f401cc (STM32F401CCU6, 256 KB Flash, 64 KB SRAM)",
+  "hardware": "ESC_BTL_01122026 (3x TC4428A + IRF4905/IRF3205 + 4x INA240A1 + LM339)",
+  "zephyr": "3.7.0",
+  "transport": "USB-C CDC ACM only (physical UARTs disabled)",
+  "flash_bytes": 76204,
+  "code_partition_bytes": 131072,
+  "hex_records": 4775,
+  "sp": "0x20004C80",
+  "reset": "0x080087D1",
+  "systick": "0x0800A939",
+  "otg_fs": "0x08008C19"
+}

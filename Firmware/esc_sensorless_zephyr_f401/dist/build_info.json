@@ -1,0 +1,17 @@
+{
+  "firmware": "2.5.0-sensorless-f401 (A2212 1000KV bench-optimized)",
+  "board": "blackpill_f401cc (STM32F401CCU6, 256 KB Flash, 64 KB SRAM)",
+  "hardware": "ESC_BTL_01122026 (TIM1+TIM2 ISR + ADC1-DMA2_Stream0 + LM339 ZCD)",
+  "zephyr": "3.7.0",
+  "transport": "USB-C CDC ACM only (physical UARTs disabled)",
+  "flash_bytes": 81376,
+  "code_partition_bytes": 131072,
+  "hex_records": 5097,
+  "sp": "0x20004D00",
+  "reset": "0x0800A529",
+  "systick": "0x0800C011",
+  "tim1_cc": "0x0800A971",
+  "tim2": "0x0800A971",
+  "dma2_s0": "0x0800A971",
+  "otg_fs": "0x0800A971"
+}

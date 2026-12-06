@@ -1,0 +1,62 @@
+{
+  "fly_cw_ortega": {
+    "cmd_reply": [
+      "OK,FOC_RPM"
+    ],
+    "aborted": null,
+    "states_sequence": [
+      8,
+      5
+    ],
+    "direct_flying_caught": true,
+    "to_closed_ms_approx": 31.0,
+    "itot_peak_ma": 600,
+    "iph_peak_ma": 1150,
+    "final_rpm": 3497.5
+  },
+  "fly_ccw_ortega": {
+    "cmd_reply": [
+      "OK,FOC_RPM"
+    ],
+    "aborted": null,
+    "states_sequence": [
+      8,
+      5
+    ],
+    "direct_flying_caught": true,
+    "to_closed_ms_approx": 16.0,
+    "itot_peak_ma": 600,
+    "iph_peak_ma": 1075,
+    "final_rpm": -3500.6
+  },
+  "fly_cw_smo": {
+    "cmd_reply": [
+      "OK,FOC_RPM"
+    ],
+    "aborted": null,
+    "states_sequence": [
+      5
+    ],
+    "direct_flying_caught": true,
+    "to_closed_ms_approx": 0.0,
+    "itot_peak_ma": 1400,
+    "iph_peak_ma": 2625,
+    "final_rpm": 3480.1
+  },
+  "fly_standstill_fallback": {
+    "cmd_reply": [],
+    "aborted": null,
+    "states_sequence": [
+      0,
+      8,
+      2,
+      3,
+      5
+    ],
+    "direct_flying_caught": false,
+    "to_closed_ms_approx": 1000.0,
+    "itot_peak_ma": 500,
+    "iph_peak_ma": 1950,
+    "final_rpm": 2509.6
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "timestamp": "2026-12-07T01:38:58",
+  "aborted": "HW_FAULT:['STALL']",
+  "plateaus": [
+    {
+      "target_rpm": 2000,
+      "rpm_mean": 2055.0,
+      "rpm_stdev": 221.9,
+      "itot_mean_ma": 231.4,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 1500,
+      "rpm_mean": 1503.6,
+      "rpm_stdev": 70.9,
+      "itot_mean_ma": 189.5,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 1200,
+      "rpm_mean": 1197.0,
+      "rpm_stdev": 74.1,
+      "itot_mean_ma": 166.4,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 1000,
+      "rpm_mean": 988.4,
+      "rpm_stdev": 84.3,
+      "itot_mean_ma": 134.8,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 850,
+      "rpm_mean": 868.6,
+      "rpm_stdev": 87.4,
+      "itot_mean_ma": 150,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 750,
+      "rpm_mean": 738.8,
+      "rpm_stdev": 101.9,
+      "itot_mean_ma": 137.3,
+      "locked_pct": 100.0
+    },
+    {
+      "target_rpm": 650,
+      "rpm_mean": 643.0,
+      "rpm_stdev": 130.5,
+      "itot_mean_ma": 124.1,
+      "locked_pct": 50.9
+    },
+    {
+      "target_rpm": 550,
+      "rpm_mean": 546.4,
+      "rpm_stdev": 149.2,
+      "itot_mean_ma": 105,
+      "locked_pct": 0.0
+    }
+  ]
+}

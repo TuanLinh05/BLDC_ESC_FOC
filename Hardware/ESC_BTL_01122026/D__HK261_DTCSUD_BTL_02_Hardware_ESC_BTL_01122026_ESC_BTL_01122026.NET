@@ -1,0 +1,203 @@
+PARTS LIST
+
+0.01u             CAP_0805        C1
+0.1u              CAP_0805        C2
+1u                CAP_0805        C3
+0.1u              CAP_0805        C4
+0.01u             CAP_0805        C5
+0.1u              CAP_0805        C6
+0.01u             CAP_0805        C7
+0.1u              CAP_0805        C8
+1u                CAP_0805        C9
+0.1u              CAP_0805        C10
+0.01u             CAP_0805        C11
+0.1u              CAP_0805        C12
+1u                CAP_0805        C13
+0.1u              CAP_0805        C14
+0.1u              CAP_0805        C15
+0.1u              CAP_0805        C16
+0.01u             CAP_0805        C17
+0.1u              CAP_0805        C18
+0.1u              CAP_0805        C19
+1u                CAP_0805        C20
+1u                CAP_0805        C21
+0.01u             CAP_0805        C22
+0.01u             CAP_0805        C23
+1000u             CP1/2           C24
+1000u             CP1/2           C25
+1000u             CP1/2           C26
+1000u             CP1/2           C27
+0.1u              CAP_0805        C28
+SS34              DIOM5126X229N   D1
+SS34              DIOM5126X229N   D2
+SS34              DIOM5126X229N   D3
+SS34              DIOM5126X229N   D4
+SS34              DIOM5126X229N   D5
+SS34              DIOM5126X229N   D6
+SS34              DIOM5126X229N   D7
+SS34              DIOM5126X229N   D8
+20A               Fuse            F1
+JP4               jp4             J1
+Jumper 3          jp3             J2
+282837-2          TE_282837-2     P1
+IRF4905           IFX-PG-TO220-3-904-1Q1
+IRF3205           IFX-PG-TO220-3-904-1Q2
+IRF4905           IFX-PG-TO220-3-904-1Q3
+IRF3205           IFX-PG-TO220-3-904-1Q4
+IRF4905           IFX-PG-TO220-3-904-1Q5
+IRF3205           IFX-PG-TO220-3-904-1Q6
+10K               RESISTOR_0805   R1
+10                RESISTOR_0805   R2
+100               RESISTOR_0805   R3
+0.002             R1/4W           R4
+10                RESISTOR_0805   R5
+10K               RESISTOR_0805   R6
+10K               RESISTOR_0805   R7
+10K               RESISTOR_0805   R8
+100               RESISTOR_0805   R9
+10K               RESISTOR_0805   R10
+10                RESISTOR_0805   R11
+100               RESISTOR_0805   R12
+0.002             R1/4W           R13
+10                RESISTOR_0805   R14
+10K               RESISTOR_0805   R15
+10K               RESISTOR_0805   R16
+10K               RESISTOR_0805   R17
+100               RESISTOR_0805   R18
+10K               RESISTOR_0805   R19
+10                RESISTOR_0805   R20
+0.002             R1/4W           R21
+10                RESISTOR_0805   R22
+10K               RESISTOR_0805   R23
+10K               RESISTOR_0805   R24
+10K               RESISTOR_0805   R25
+10K               RESISTOR_0805   R26
+10K               RESISTOR_0805   R27
+2.4K              RESISTOR_0805   R28
+2.4K              RESISTOR_0805   R29
+0.002             R1/4W           R30
+10K               RESISTOR_0805   R31
+10K               RESISTOR_0805   R32
+2.4K              RESISTOR_0805   R33
+2.4K              RESISTOR_0805   R34
+0                 RESISTOR_0805   R35
+4.7K              RESISTOR_0805   R36
+4.7K              RESISTOR_0805   R37
+4.7K              RESISTOR_0805   R38
+10K               RESISTOR_0805   R39
+10K               RESISTOR_0805   R40
+10K               RESISTOR_0805   R41
+U?                STM32F4x1CxU6 WeActStudioSTM1
+INA240A1DR        SOIC127P599X175-8NU1
+TC4428ACOA        SOIC127P600X175-8NU2
+INA240A1DR        SOIC127P599X175-8NU3
+INA240A1DR        SOIC127P599X175-8NU4
+TC4428ACOA        SOIC127P600X175-8NU5
+INA240A1DR        SOIC127P599X175-8NU6
+TC4428ACOA        SOIC127P600X175-8NU7
+L78M05CDT         VREG_L78M05CDT  U8
+LM339DR           SOIC127P600X175-14NU9
+EOS
+NET LIST
+
+NODENAME NetR39-1         $
+    R39        1  R40        1  R41        1  U9         4  U9         6  U9         8
+NODENAME NetR38-1         $
+    R38        1  STM1      17  U9        14
+NODENAME NetR37-1         $
+    R37        1  STM1      16  U9         2
+NODENAME NetR36-1         $
+    R36        1  STM1      35  U9         1
+NODENAME NetR24-2         $
+    R24        2  STM1       4  U7         4
+NODENAME NetR23-2         $
+    R23        2  STM1       7  U7         2
+NODENAME NetR18-1         $
+    R18        1  U6         5
+NODENAME NetR16-2         $
+    R16        2  STM1       3  U5         4
+NODENAME NetR15-2         $
+    R15        2  STM1       6  U5         2
+NODENAME NetR12-1         $
+    R12        1  U4         5
+NODENAME NetR9-1          $
+    R9         1  U3         5
+NODENAME NetR7-2          $
+    R7         2  STM1       2  U2         4
+NODENAME NetR6-2          $
+    R6         2  STM1       5  U2         2
+NODENAME NetR3-1          $
+    R3         1  U1         5
+NODENAME NetQ5-2          $
+    Q5         2  Q6         2  R21        1  U4         1
+NODENAME NetQ3-2          $
+    Q3         2  Q4         2  R13        1  U3         1
+NODENAME NetQ1-2          $
+    Q1         2  Q2         2  R4         1  U1         1
+NODENAME NetJ2-3          $
+    J2         3  R21        2  R32        1  U4         8
+NODENAME NetJ2-2          $
+    J2         2  R13        2  R31        1  U3         8
+NODENAME NetJ2-1          $
+    J2         1  R4         2  R27        1  U1         8
+NODENAME NetJ1-2          $
+    J1         2  STM1      14
+NODENAME NetJ1-1          $
+    J1         1  STM1      15
+NODENAME NetF1-2          $
+    F1         2  R30        1  U6         8
+NODENAME NetF1-1          $
+    F1         1  P1         1
+NODENAME NetD6-2          $
+    D6         2  Q6         1  R22        2  R25        2
+NODENAME NetD6-1          $
+    D6         1  R22        1  U7         5
+NODENAME NetD5-2          $
+    D5         2  R20        1  U7         7
+NODENAME NetD5-1          $
+    D5         1  Q5         1  R19        1  R20        2
+NODENAME NetD4-2          $
+    D4         2  Q4         1  R14        2  R17        2
+NODENAME NetD4-1          $
+    D4         1  R14        1  U5         5
+NODENAME NetD3-2          $
+    D3         2  R11        1  U5         7
+NODENAME NetD3-1          $
+    D3         1  Q3         1  R10        1  R11        2
+NODENAME NetD2-2          $
+    D2         2  Q2         1  R5         2  R8         2
+NODENAME NetD2-1          $
+    D2         1  R5         1  U2         5
+NODENAME NetD1-2          $
+    D1         2  R2         1  U2         7
+NODENAME NetD1-1          $
+    D1         1  Q1         1  R1         1  R2         2
+NODENAME NetC23-2         $
+    C23        2  R32        2  R34        2  R41        2  STM1      33  U9         9
+NODENAME NetC22-2         $
+    C22        2  R31        2  R33        2  R40        2  STM1      32  U9         5
+NODENAME NetC18-2         $
+    C18        2  C27        1  D7         1  D8         1  U8         1
+NODENAME NetC17-2         $
+    C17        2  R27        2  R29        2  R39        2  STM1      31  U9         7
+NODENAME NetC15-2         $
+    C15        2  C16        2  R26        2  R28        2  STM1      30
+NODENAME NetC11-2         $
+    C11        2  R18        2  STM1      29
+NODENAME NetC7-2          $
+    C7         2  R12        2  STM1      28
+NODENAME NetC5-2          $
+    C5         2  R9         2  STM1      27
+NODENAME NetC1-2          $
+    C1         2  R3         2  STM1      26
+NODENAME MGND             $
+    C3         1  C4         1  C9         1  C10        1  C13        1  C14        1  C24        2  C25        2  C26        2  P1         2  Q2         3  Q4         3  Q6         3  R8         1  R17        1  R25        1  R35        1  U2         3  U5         3  U7         3
+NODENAME GND              $
+    C1         1  C2         1  C5         1  C6         1  C7         1  C8         1  C11        1  C12        1  C15        1  C16        1  C17        1  C18        1  C19        1  C20        1  C21        1  C22        1  C23        1  C27        2  C28        1  J1         3  R6         1  R7         1  R15        1  R16        1  R23        1  R24        1  R28        1  R29        1  R33        1  R34        1  R35        2  STM1      19  STM1      39  U1         2  U1         3  U3         2  U3         3  U4         2  U4         3  U6         2  U6         3  U8         2  U9        10  U9        11  U9        12
+NODENAME 12V_MBUS         $
+    C3         2  C4         2  C9         2  C10        2  C13        2  C14        2  C24        1  C25        1  C26        1  D7         2  D8         2  Q1         3  Q3         3  Q5         3  R1         2  R10        2  R19        2  R26        1  R30        2  U2         6  U5         6  U6         1  U7         6
+NODENAME 5V               $
+    C19        2  C20        2  C21        2  C28        2  STM1      18  STM1      40  U8         3  U9         3
+NODENAME 3V3              $
+    C2         2  C6         2  C8         2  C12        2  J1         4  R36        2  R37        2  R38        2  STM1      20  STM1      38  U1         6  U1         7  U3         6  U3         7  U4         6  U4         7  U6         6  U6         7
+EOS

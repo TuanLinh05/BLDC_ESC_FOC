@@ -1,0 +1,80 @@
+{
+  "timestamp": "2026-12-06T23:03:04",
+  "direction": "CCW (1)",
+  "startup_to_closed_s": 0.922,
+  "aborted": null,
+  "n_tel_frames": 737,
+  "n_sl_frames": 737,
+  "phases": [
+    {
+      "tag": "ccw_duty_160",
+      "duty_pm": 160,
+      "rpm_mean": 3728.5,
+      "rpm_stdev": 129.2,
+      "rpm_cv_pct": 3.47,
+      "vbus_mv": 11953.6,
+      "itot_ma": 282.5,
+      "power_w": 3.38,
+      "zcd_lock_mean": 2.1,
+      "zcd_lock_max": 5,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 24.5
+    },
+    {
+      "tag": "ccw_duty_120",
+      "duty_pm": 120,
+      "rpm_mean": 2570.8,
+      "rpm_stdev": 72.9,
+      "rpm_cv_pct": 2.84,
+      "vbus_mv": 11964.3,
+      "itot_ma": 647.2,
+      "power_w": 7.74,
+      "zcd_lock_mean": 2.5,
+      "zcd_lock_max": 5,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 20.8
+    },
+    {
+      "tag": "ccw_duty_180",
+      "duty_pm": 180,
+      "rpm_mean": 4329.2,
+      "rpm_stdev": 159.5,
+      "rpm_cv_pct": 3.68,
+      "vbus_mv": 11948.5,
+      "itot_ma": 1304.7,
+      "power_w": 15.59,
+      "zcd_lock_mean": 1.8,
+      "zcd_lock_max": 5,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 28.3
+    },
+    {
+      "tag": "ccw_duty_220",
+      "duty_pm": 220,
+      "rpm_mean": 5210.7,
+      "rpm_stdev": 276.6,
+      "rpm_cv_pct": 5.31,
+      "vbus_mv": 11933.5,
+      "itot_ma": 4708.5,
+      "power_w": 56.19,
+      "zcd_lock_mean": 1.8,
+      "zcd_lock_max": 6,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 22.6
+    },
+    {
+      "tag": "ccw_duty_160_dn",
+      "duty_pm": 160,
+      "rpm_mean": 3721.8,
+      "rpm_stdev": 166.8,
+      "rpm_cv_pct": 4.48,
+      "vbus_mv": 11918.5,
+      "itot_ma": 137.0,
+      "power_w": 1.63,
+      "zcd_lock_mean": 2.5,
+      "zcd_lock_max": 11,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 22.9
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+{
+  "firmware_verified_on_com23": "3.3.0-foc-f401",
+  "auto_ident_v2": {
+    "rs_mohm": 115,
+    "ls_uh": 14,
+    "flux_uwb": 1009,
+    "dt_pm": 20,
+    "flags_hex": "07"
+  },
+  "profile_6step_live": {
+    "ortega_v33": {
+      "mae_rpm": 3.68,
+      "avg_stdev_rpm": 20.57,
+      "vbus_peak_mv": 12023,
+      "vbus_min_mv": 11945
+    },
+    "smo_v33_ls25": {
+      "mae_rpm": 12.57,
+      "avg_stdev_rpm": 22.67,
+      "vbus_peak_mv": 12064,
+      "vbus_min_mv": 11940
+    },
+    "smo_v33_ls14": {
+      "mae_rpm": 13.57,
+      "avg_stdev_rpm": 21.4
+    }
+  },
+  "bus_pumping_ab_live": {
+    "v33_protected": {
+      "step": "5000->2500",
+      "slew_rpm_s": 6000,
+      "regen_band_mv": [
+        12800,
+        13600
+      ],
+      "aborted": null,
+      "vbus_peak_mv": 12018,
+      "vbus_min_mv": 11976,
+      "vbus_swing_mv": 42,
+      "final_rpm": 2500.2
+    },
+    "v32_unprotected": {
+      "step": "5000->3000",
+      "slew_rpm_s": 0,
+      "regen_band_mv": [
+        14800,
+        15200
+      ],
+      "aborted": null,
+      "vbus_peak_mv": 12013,
+      "vbus_min_mv": 9713,
+      "vbus_swing_mv": 2300,
+      "final_rpm": 3000.4
+    }
+  },
+  "flying_start_live": {
+    "fly_cw_ortega": {
+      "cmd_reply": [
+        "OK,FOC_RPM"
+      ],
+      "aborted": null,
+      "states_sequence": [
+        8,
+        5
+      ],
+      "direct_flying_caught": true,
+      "to_closed_ms_approx": 31.0,
+      "itot_peak_ma": 600,
+      "iph_peak_ma": 1150,
+      "final_rpm": 3497.5
+    },
+    "fly_ccw_ortega": {
+      "cmd_reply": [
+        "OK,FOC_RPM"
+      ],
+      "aborted": null,
+      "states_sequence": [
+        8,
+        5
+      ],
+      "direct_flying_caught": true,
+      "to_closed_ms_approx": 16.0,
+      "itot_peak_ma": 600,
+      "iph_peak_ma": 1075,
+      "final_rpm": -3500.6
+    },
+    "fly_cw_smo": {
+      "cmd_reply": [
+        "OK,FOC_RPM"
+      ],
+      "aborted": null,
+      "states_sequence": [
+        5
+      ],
+      "direct_flying_caught": true,
+      "to_closed_ms_approx": 0.0,
+      "itot_peak_ma": 1400,
+      "iph_peak_ma": 2625,
+      "final_rpm": 3480.1
+    },
+    "fly_standstill_fallback": {
+      "cmd_reply": [],
+      "aborted": null,
+      "states_sequence": [
+        0,
+        8,
+        2,
+        3,
+        5
+      ],
+      "direct_flying_caught": false,
+      "to_closed_ms_approx": 1000.0,
+      "itot_peak_ma": 500,
+      "iph_peak_ma": 1950,
+      "final_rpm": 2509.6
+    }
+  },
+  "field_weakening_live": [
+    {
+      "fw_max_ma": 0,
+      "adv_reply": [
+        "OK,FOC_ADV"
+      ],
+      "aborted": null,
+      "max_rpm": 9942.8,
+      "gain_pct": 0.0,
+      "id_hi_ma": -2528.1,
+      "iq_hi_ma": 715.5,
+      "vmag_hi_mv": 6194.7,
+      "itot_hi_ma": 1161.9,
+      "p_hi_w": 13.84,
+      "exit_rpm": 3994.9,
+      "exit_id_ma": 20.9
+    },
+    {
+      "fw_max_ma": 1500,
+      "adv_reply": [
+        "OK,FOC_ADV"
+      ],
+      "aborted": null,
+      "max_rpm": 10169.1,
+      "gain_pct": 2.28,
+      "id_hi_ma": -3389.1,
+      "iq_hi_ma": 898.6,
+      "vmag_hi_mv": 6190.0,
+      "itot_hi_ma": 1261.2,
+      "p_hi_w": 15.03,
+      "exit_rpm": 3988.5,
+      "exit_id_ma": -52.6
+    },
+    {
+      "fw_max_ma": 2500,
+      "adv_reply": [
+        "OK,FOC_ADV"
+      ],
+      "aborted": null,
+      "max_rpm": 10257.8,
+      "gain_pct": 3.17,
+      "id_hi_ma": -3904.3,
+      "iq_hi_ma": 1171.0,
+      "vmag_hi_mv": 6186.1,
+      "itot_hi_ma": 1363.8,
+      "p_hi_w": 16.24,
+      "exit_rpm": 3996.2,
+      "exit_id_ma": -87.3
+    }
+  ],
+  "low_rpm_floor_live": {
+    "ortega_min_rpm": 648.4,
+    "smo_min_rpm": 549.6
+  },
+  "total_verified_speed_envelope_rpm": [
+    549.6,
+    10257.8
+  ],
+  "dynamic_speed_ratio": 18.66
+}

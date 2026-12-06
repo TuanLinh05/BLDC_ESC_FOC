@@ -1,0 +1,87 @@
+/*
+ * DeviceTree Overlay — ESC_BTL_01122026 Field-Oriented Control (FOC) Firmware v3.0
+ * Target: STM32F401CCU6 WeAct Black Pill, Zephyr RTOS 3.7.0
+ *
+ * Peripheral ownership:
+ *   - TIM1  (PA8..10, PB13..15) : Direct STM32 LL (20 kHz Center-Aligned SVPWM + 1000 ns BDTR dead-time)
+ *   - ADC1 + DMA2_Stream0       : Direct STM32 LL (8-rank 15-cycle fast circular scan: PA0..PA7 -> 20 kHz FOC ISR)
+ *   - I2C1  (PB6=SCL, PB7=SDA)  : Direct STM32 LL (400 kHz MT6701 14-bit magnetic encoder on Header J1;
+ *                                 Zephyr &i2c1 MUST stay disabled because default DTS maps I2C1 to PB8/PB9!)
+ *   - PB1, PB8, PB9             : LM339DR ZCD inputs (kept read-only for telemetry / diagnostics)
+ *   - PA11, PA12                : Native USB Type-C CDC ACM (ALL physical UARTs DISABLED)
+ *   - PC13                      : Onboard WeAct User LED (Active LOW)
+ */
+
+/ {
+	/* Remove Black Pill KEY button on PA0 (default PULL_UP conflicts with ADC1_IN0 I_U!) */
+	/delete-node/ gpio_keys;
+
+	aliases {
+		/delete-property/ sw0;
+	};
+
+	chosen {
+		zephyr,code-partition = &code_partition;
+		/delete-property/ zephyr,console;
+		/delete-property/ zephyr,shell-uart;
+	};
+
+	zephyr,user {
+		zcd-u-gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+		zcd-v-gpios = <&gpiob 8 GPIO_ACTIVE_HIGH>;
+		zcd-w-gpios = <&gpiob 9 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+&flash0 {
+	/delete-node/ partitions;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		/* Sectors 0..4 (128 KB): Zephyr ESC FOC v3.0 firmware */
+		code_partition: partition@0 {
+			label = "code";
+			reg = <0x00000000 0x00020000>;
+		};
+
+		/* Sector 5 (128 KB): Reserved for future NVS calibration / motor ID storage */
+		storage_partition: partition@20000 {
+			label = "storage";
+			reg = <0x00020000 0x00020000>;
+		};
+	};
+};
+
+/* Disable ALL physical UARTs (PA9/PA10 = HI_V/HI_W; PA2/PA3 = I_W/I_Total) */
+&usart1 { status = "disabled"; };
+&usart2 { status = "disabled"; };
+&usart6 { status = "disabled"; };
+
+/* Disable SPI1 (frees PA4..PA7 for ADC1_IN4..7 voltage dividers) */
+&spi1 { status = "disabled"; };
+
+/* Disable Zephyr I2C1 driver so STM32 LL hw_mt6701 owns I2C1 strictly on PB6/PB7 (Header J1), never PB8/PB9 */
+&i2c1 { status = "disabled"; };
+
+/* Disable Zephyr timer/ADC/DMA drivers so STM32 LL owns TIM1, ADC1, DMA2 cleanly */
+&timers1 { status = "disabled"; };
+&timers2 { status = "disabled"; };
+&timers4 { status = "disabled"; };
+&adc1    { status = "disabled"; };
+&vref    { status = "disabled"; };
+&vbat    { status = "disabled"; };
+
+/* Hardware Independent Watchdog (IWDG) */
+&iwdg {
+	status = "okay";
+};
+
+/* Native USB Type-C CDC ACM Virtual COM Port (PA11/PA12) */
+&zephyr_udc0 {
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};

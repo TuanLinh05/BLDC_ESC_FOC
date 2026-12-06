@@ -1,0 +1,116 @@
+{
+  "timestamp": "2026-12-07T01:38:39",
+  "aborted": null,
+  "plateaus": [
+    {
+      "target_rpm": 1500,
+      "rpm_mean": 1563.6,
+      "rpm_stdev": 164.7,
+      "vbus_mean_mv": 12008.5,
+      "itot_mean_ma": 184.5,
+      "p_in_w": 2.216,
+      "id_mean_ma": -64.3,
+      "iq_mean_ma": 47.5,
+      "vmag_mean_mv": 1116.1
+    },
+    {
+      "target_rpm": 2000,
+      "rpm_mean": 1998.2,
+      "rpm_stdev": 48.9,
+      "vbus_mean_mv": 12007.3,
+      "itot_mean_ma": 235.9,
+      "p_in_w": 2.833,
+      "id_mean_ma": 26.2,
+      "iq_mean_ma": -121.2,
+      "vmag_mean_mv": 1369.4
+    },
+    {
+      "target_rpm": 2500,
+      "rpm_mean": 2501.5,
+      "rpm_stdev": 23.2,
+      "vbus_mean_mv": 12001.5,
+      "itot_mean_ma": 279.1,
+      "p_in_w": 3.35,
+      "id_mean_ma": 18.9,
+      "iq_mean_ma": -239.2,
+      "vmag_mean_mv": 1683.0
+    },
+    {
+      "target_rpm": 3000,
+      "rpm_mean": 2996.8,
+      "rpm_stdev": 30.1,
+      "vbus_mean_mv": 11996.4,
+      "itot_mean_ma": 287.7,
+      "p_in_w": 3.452,
+      "id_mean_ma": 87.6,
+      "iq_mean_ma": -359.9,
+      "vmag_mean_mv": 2003.1
+    },
+    {
+      "target_rpm": 3500,
+      "rpm_mean": 3495.9,
+      "rpm_stdev": 16.8,
+      "vbus_mean_mv": 11990.9,
+      "itot_mean_ma": 345,
+      "p_in_w": 4.137,
+      "id_mean_ma": -15.8,
+      "iq_mean_ma": -340.1,
+      "vmag_mean_mv": 2312.8
+    },
+    {
+      "target_rpm": 4000,
+      "rpm_mean": 3999.4,
+      "rpm_stdev": 21.1,
+      "vbus_mean_mv": 11990.1,
+      "itot_mean_ma": 405,
+      "p_in_w": 4.856,
+      "id_mean_ma": -64.2,
+      "iq_mean_ma": -460.6,
+      "vmag_mean_mv": 2636.6
+    },
+    {
+      "target_rpm": 4500,
+      "rpm_mean": 4499.2,
+      "rpm_stdev": 17.7,
+      "vbus_mean_mv": 11986.5,
+      "itot_mean_ma": 471.4,
+      "p_in_w": 5.651,
+      "id_mean_ma": -51.1,
+      "iq_mean_ma": -555.9,
+      "vmag_mean_mv": 2962.5
+    },
+    {
+      "target_rpm": 5000,
+      "rpm_mean": 4999.6,
+      "rpm_stdev": 12.2,
+      "vbus_mean_mv": 11981.4,
+      "itot_mean_ma": 497.3,
+      "p_in_w": 5.959,
+      "id_mean_ma": -108.6,
+      "iq_mean_ma": -509.3,
+      "vmag_mean_mv": 3275.3
+    },
+    {
+      "target_rpm": 5500,
+      "rpm_mean": 5498.7,
+      "rpm_stdev": 12.7,
+      "vbus_mean_mv": 11979.4,
+      "itot_mean_ma": 532.7,
+      "p_in_w": 6.382,
+      "id_mean_ma": -132.3,
+      "iq_mean_ma": -663.5,
+      "vmag_mean_mv": 3605.7
+    },
+    {
+      "target_rpm": 6000,
+      "rpm_mean": 5997.7,
+      "rpm_stdev": 8.5,
+      "vbus_mean_mv": 11996.9,
+      "itot_mean_ma": 534.1,
+      "p_in_w": 6.407,
+      "id_mean_ma": 467.4,
+      "iq_mean_ma": -530.5,
+      "vmag_mean_mv": 4011.9
+    }
+  ]
+}

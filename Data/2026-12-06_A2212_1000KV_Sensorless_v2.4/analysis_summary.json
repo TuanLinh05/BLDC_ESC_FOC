@@ -1,0 +1,25 @@
+{
+  "static_fit": {
+    "slope_rpm_per_pm": 27.341,
+    "intercept_rpm": -703.7,
+    "r2": 0.99782
+  },
+  "dynamic_fit": {
+    "rmse_sym_rpm": 139.1,
+    "rmse_asym_rpm": 131.1
+  },
+  "pi_comparison": {
+    "01_baseline_kp25_ki80_adv05": {
+      "ss_mae_rpm": 30.9,
+      "avg_rise_10_90_s": 0.535
+    },
+    "02_imc_kp28_ki145_adv10": {
+      "ss_mae_rpm": 17.1,
+      "avg_rise_10_90_s": 0.302
+    },
+    "03_imc_fast_kp38_ki200_adv10": {
+      "ss_mae_rpm": 24.6,
+      "avg_rise_10_90_s": 0.271
+    }
+  }
+}

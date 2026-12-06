@@ -1,0 +1,28 @@
+{
+  "v33_protected": {
+    "step": "5000->2500",
+    "slew_rpm_s": 6000,
+    "regen_band_mv": [
+      12800,
+      13600
+    ],
+    "aborted": null,
+    "vbus_peak_mv": 12018,
+    "vbus_min_mv": 11976,
+    "vbus_swing_mv": 42,
+    "final_rpm": 2500.2
+  },
+  "v32_unprotected": {
+    "step": "5000->3000",
+    "slew_rpm_s": 0,
+    "regen_band_mv": [
+      14800,
+      15200
+    ],
+    "aborted": null,
+    "vbus_peak_mv": 12013,
+    "vbus_min_mv": 9713,
+    "vbus_swing_mv": 2300,
+    "final_rpm": 3000.4
+  }
+}

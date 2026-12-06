@@ -1,0 +1,49 @@
+{
+  "source_datasets": [
+    "D:\\HK261\\DTCSUD\\BTL_02\\Data\\2026-12-07_FOC_v3.2_Benchmark_vs_6Step",
+    "D:\\HK261\\DTCSUD\\BTL_02\\Data\\2026-12-06_A2212_1000KV_Sensorless_v2.4"
+  ],
+  "electrical": {
+    "pole_pairs": 7,
+    "rs_ohm_ident_1200ns": 0.09271,
+    "rs_ohm_nominal_warm": 0.105,
+    "ls_h_nominal": 2.5e-05,
+    "flux_wb_fitted": 0.0008951,
+    "kt_nm_per_a": 0.009399,
+    "obs_dt_frac_ident_1200ns": 0.0213,
+    "vdt_intercept_mv_1200ns": 341.0,
+    "vbus_nominal_v": 12.011,
+    "c_bus_f": 0.003
+  },
+  "mechanical": {
+    "t_coulomb_nm": 0.013044,
+    "b_visc_nms_per_rad": 1e-06,
+    "j_kgm2_fitted": 4.5e-06,
+    "j_estimates_count": 0,
+    "six_step_tau_dn_ms": 230.0
+  },
+  "sensor_noise": {
+    "iu_stdev_ma": 32.5,
+    "iv_stdev_ma": 26.5,
+    "iw_stdev_ma": 29.7,
+    "itot_stdev_ma": 48.3,
+    "vbus_stdev_mv": 6.6
+  },
+  "real_regen_events": [
+    {
+      "dataset": "Exp02_6000_to_4500",
+      "vbus_max_mv": 13759,
+      "vbus_min_mv": 10323
+    },
+    {
+      "dataset": "Exp04_CCW_5000_to_3000",
+      "vbus_max_mv": 13718,
+      "vbus_min_mv": 9987
+    },
+    {
+      "dataset": "Exp05_Fast_4200_to_2600",
+      "vbus_max_mv": 13444,
+      "vbus_min_mv": 10643
+    }
+  ]
+}

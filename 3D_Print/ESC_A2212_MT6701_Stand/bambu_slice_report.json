@@ -1,0 +1,22 @@
+{
+  "plates": [
+    {
+      "file": "Plate_01_Khung_De_Ray_Va_Tam_Motor_A1_PETG_0p4.3mf",
+      "return_code": 0,
+      "error_string": "Success.",
+      "print_time_min": 430.7,
+      "print_time_hr": 7.18,
+      "filament_g": 194.84
+    },
+    {
+      "file": "Plate_02_Tru_Tang_Tren_Khay_MT6701_Va_Phu_Kien_A1_PETG_0p4.3mf",
+      "return_code": 0,
+      "error_string": "Success.",
+      "print_time_min": 254.2,
+      "print_time_hr": 4.24,
+      "filament_g": 102.68
+    }
+  ],
+  "total_print_time_hr": 11.42,
+  "total_filament_g": 297.52
+}

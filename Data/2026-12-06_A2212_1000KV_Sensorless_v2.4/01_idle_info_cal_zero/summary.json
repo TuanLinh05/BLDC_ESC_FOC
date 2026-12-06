@@ -1,0 +1,57 @@
+{
+  "timestamp": "2026-12-06T22:56:53",
+  "port": "COM23",
+  "power_supply": "12V adapter (unregulated / no current limit)",
+  "fw_info_before": [
+    "2.4.0-sensorless-f401",
+    "10000",
+    "9500",
+    "15000",
+    "400",
+    "1",
+    "1634",
+    "1637",
+    "1636",
+    "1639"
+  ],
+  "fw_info_after_cal": [
+    "2.4.0-sensorless-f401",
+    "10000",
+    "9500",
+    "15000",
+    "400",
+    "1",
+    "1634",
+    "1636",
+    "1636",
+    "1639"
+  ],
+  "cal_done_mv": [
+    "1634",
+    "1636",
+    "1636",
+    "1639"
+  ],
+  "limits_applied": {
+    "imax_ma": 10000,
+    "vmin_mv": 9500,
+    "vmax_mv": 15000,
+    "max_duty_pm": 400
+  },
+  "stream_period_ms": 20,
+  "n_tel_frames": 143,
+  "n_sl_frames": 143,
+  "idle_stats": {
+    "vbus_mean_mv": 11991.0,
+    "vbus_stdev_mv": 11.2,
+    "vdda_mean_mv": 3271.0,
+    "itot_mean_ma": -24.7,
+    "itot_stdev_ma": 64.8,
+    "iu_stdev_ma": 48.0,
+    "iv_stdev_ma": 37.0,
+    "iw_stdev_ma": 48.2,
+    "zcd_unique": [
+      "0x02"
+    ]
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "firmware_version": "3.3.0-foc-f401",
+  "calibrated_from": "2026-12-07 COM23 FOC v3.2 + 2026-12-06 6-Step real bench datasets",
+  "tc1_auto_ident": {
+    "cases": 5,
+    "passed": 5,
+    "max_rs_err_pct": 0.0,
+    "max_dt_err_pct": 0.0,
+    "max_ls_err_pct": 4.8,
+    "max_flux_err_pct": 4.94
+  },
+  "tc2_bus_pumping_ab": {
+    "v32_unprotected_vbus_peak_v": 17.912,
+    "v33_protected_vbus_peak_v": 12.009,
+    "spike_reduction_v": 5.903
+  },
+  "tc3_flying_start": {
+    "cw_3200_catch_ms": 35.0,
+    "cw_3200_peak_a": 0.94,
+    "nofly_3200_to_closed_ms": 1000.0,
+    "nofly_3200_peak_a": 12.17,
+    "current_shock_reduction_x": 12.95,
+    "ccw_3000_catch_ms": 35.0,
+    "low_1100_catch_ms": 35.0
+  },
+  "tc4_field_weakening": [
+    {
+      "motor": "A2212_25uH",
+      "fw_max_a": 0.0,
+      "max_rpm": 9170.4,
+      "gain_pct": 0.0,
+      "exit_id_a": 0.0
+    },
+    {
+      "motor": "A2212_25uH",
+      "fw_max_a": 1.5,
+      "max_rpm": 9547.4,
+      "gain_pct": 4.11,
+      "exit_id_a": 0.0
+    },
+    {
+      "motor": "A2212_25uH",
+      "fw_max_a": 2.5,
+      "max_rpm": 9870.9,
+      "gain_pct": 7.64,
+      "exit_id_a": 0.0
+    },
+    {
+      "motor": "A2212_25uH",
+      "fw_max_a": 3.5,
+      "max_rpm": 10183.0,
+      "gain_pct": 11.04,
+      "exit_id_a": 0.0
+    },
+    {
+      "motor": "Motor_60uH",
+      "fw_max_a": 0.0,
+      "max_rpm": 9329.3,
+      "gain_pct": 0.0,
+      "exit_id_a": 0.0
+    },
+    {
+      "motor": "Motor_60uH",
+      "fw_max_a": 1.5,
+      "max_rpm": 10592.3,
+      "gain_pct": 13.54,
+      "exit_id_a": 0.0
+    },
+    {
+      "motor": "Motor_60uH",
+      "fw_max_a": 2.5,
+      "max_rpm": 11284.8,
+      "gain_pct": 20.96,
+      "exit_id_a": 0.0
+    },
+    {
+      "motor": "Motor_60uH",
+      "fw_max_a": 3.5,
+      "max_rpm": 11547.4,
+      "gain_pct": 23.78,
+      "exit_id_a": 0.0
+    }
+  ],
+  "tc5_ortega_vs_smo": {
+    "ortega_6step_mae_rpm": 1.41,
+    "ortega_6step_phase_err_deg": 2.53,
+    "ortega_min_locked_rpm": 498.1,
+    "smo_6step_mae_rpm": 1.41,
+    "smo_6step_phase_err_deg": 2.93,
+    "smo_min_locked_rpm": 500.4,
+    "real_replay_points": 10,
+    "real_replay_ortega_locked": 10,
+    "real_replay_smo_locked": 10,
+    "real_replay_max_ortega_ph_deg": 0.05,
+    "real_replay_max_smo_ph_deg": 0.1
+  },
+  "tc6_delay_comp_ab": {
+    "rpm_8500_off_id_step_pk_ma": 1001.4,
+    "rpm_8500_on_id_step_pk_ma": 509.2
+  },
+  "tc7_hfi_saliency": [
+    {
+      "motor_type": "A2212_SPMSM_2pct",
+      "meas_ld_uh": 23.94,
+      "meas_lq_uh": 24.43,
+      "saliency_ratio": 1.02,
+      "hfi_viable": false
+    },
+    {
+      "motor_type": "IPM_Motor_52pct",
+      "meas_ld_uh": 23.94,
+      "meas_lq_uh": 36.6,
+      "saliency_ratio": 1.529,
+      "hfi_viable": true
+    }
+  ]
+}

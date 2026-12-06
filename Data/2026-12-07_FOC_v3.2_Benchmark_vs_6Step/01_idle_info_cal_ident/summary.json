@@ -1,0 +1,30 @@
+{
+  "timestamp": "2026-12-07T01:34:29",
+  "info": [
+    "OK,INFO,3.2.0-foc-f401,10000,9000,15500,600,1,1636,1636,1636,1640"
+  ],
+  "cal": [
+    "OK,CAL_START",
+    "OK,CAL_DONE,1636,1636,1636,1641"
+  ],
+  "aborted": null,
+  "idle": {
+    "n": 72,
+    "vbus_mean_mv": 12010.5,
+    "vbus_stdev_mv": 6.6,
+    "vdda_mean_mv": 3274,
+    "iu_stdev_ma": 32.5,
+    "iv_stdev_ma": 26.5,
+    "iw_stdev_ma": 29.7,
+    "itot_stdev_ma": 48.3
+  },
+  "ident": {
+    "i1_ma": 854.2,
+    "v1_mv": 420.2,
+    "i2_ma": 1909.1,
+    "v2_mv": 518,
+    "rs_mohm": 92.71,
+    "vdt_intercept_mv": 341.0,
+    "obs_dt_frac_est": 0.0213
+  }
+}

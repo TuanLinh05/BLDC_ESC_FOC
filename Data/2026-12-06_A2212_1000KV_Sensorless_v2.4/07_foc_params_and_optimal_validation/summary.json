@@ -1,0 +1,96 @@
+{
+  "timestamp": "2026-12-06T23:18:36",
+  "aborted": null,
+  "rs_probe": [
+    {
+      "duty_pm": 55,
+      "vbus_v": 11.984,
+      "v_eff_est_v": 0.0,
+      "iph_peak_mean_a": 1.998,
+      "itot_mean_a": 0.001,
+      "n_samples": 71
+    },
+    {
+      "duty_pm": 65,
+      "vbus_v": 11.981,
+      "v_eff_est_v": 0.0,
+      "iph_peak_mean_a": 2.333,
+      "itot_mean_a": 0.26,
+      "n_samples": 71
+    },
+    {
+      "duty_pm": 75,
+      "vbus_v": 11.982,
+      "v_eff_est_v": 0.112,
+      "iph_peak_mean_a": 2.975,
+      "itot_mean_a": 0.765,
+      "n_samples": 71
+    }
+  ],
+  "foc_estimated_a2212_params": {
+    "pole_pairs": 7,
+    "kv_rpm_per_v": 1000,
+    "flux_linkage_wb_theory": 0.000788,
+    "rs_phase_ohm_est": 0.1226,
+    "ls_phase_uh_typical_a2212": 25
+  },
+  "optimal_startup_trials": [
+    {
+      "trial": "trial1_cw_3000",
+      "dir": "CW",
+      "target_rpm": 3000,
+      "startup_s": 0.75,
+      "ss_rpm_mean": 3006.8,
+      "ss_err_rpm": 6.8,
+      "zcd_lock_max": 223,
+      "zcd_miss_frac_pct": 2.1,
+      "pass": true
+    },
+    {
+      "trial": "trial2_cw_3500",
+      "dir": "CW",
+      "target_rpm": 3500,
+      "startup_s": 0.735,
+      "ss_rpm_mean": 3492.9,
+      "ss_err_rpm": -7.1,
+      "zcd_lock_max": 195,
+      "zcd_miss_frac_pct": 4.2,
+      "pass": true
+    },
+    {
+      "trial": "trial3_ccw_3000",
+      "dir": "CCW",
+      "target_rpm": 3000,
+      "startup_s": 0.719,
+      "ss_rpm_mean": 3024.7,
+      "ss_err_rpm": 24.7,
+      "zcd_lock_max": 227,
+      "zcd_miss_frac_pct": 2.1,
+      "pass": true
+    },
+    {
+      "trial": "trial4_ccw_2500",
+      "dir": "CCW",
+      "target_rpm": 2500,
+      "startup_s": 0.75,
+      "ss_rpm_mean": 2521.5,
+      "ss_err_rpm": 21.5,
+      "zcd_lock_max": 520,
+      "zcd_miss_frac_pct": 0.0,
+      "pass": true
+    },
+    {
+      "trial": "trial5_cw_2800",
+      "dir": "CW",
+      "target_rpm": 2800,
+      "startup_s": 0.719,
+      "ss_rpm_mean": 2809.6,
+      "ss_err_rpm": 9.6,
+      "zcd_lock_max": 182,
+      "zcd_miss_frac_pct": 0.0,
+      "pass": true
+    }
+  ],
+  "n_tel_frames": 2033,
+  "n_sl_frames": 2033
+}

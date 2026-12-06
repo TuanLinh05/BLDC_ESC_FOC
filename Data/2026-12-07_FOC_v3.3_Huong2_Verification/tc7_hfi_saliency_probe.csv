@@ -1,0 +1,3 @@
+motor_type,true_ld_uh,true_lq_uh,meas_ld_uh,meas_lq_uh,saliency_ratio,hfi_viable
+A2212_SPMSM_2pct,25.0,25.5,23.94,24.43,1.020,0
+IPM_Motor_52pct,25.0,38.0,23.94,36.60,1.529,1

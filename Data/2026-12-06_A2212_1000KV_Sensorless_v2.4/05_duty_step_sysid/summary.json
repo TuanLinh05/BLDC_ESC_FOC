@@ -1,0 +1,92 @@
+{
+  "timestamp": "2026-12-06T23:04:57",
+  "aborted": null,
+  "n_tel_frames": 898,
+  "n_sl_frames": 898,
+  "phases": [
+    {
+      "tag": "base_120",
+      "duty_pm": 120,
+      "rpm_mean": 2576.3,
+      "rpm_stdev": 96.5,
+      "rpm_cv_pct": 3.75,
+      "vbus_mv": 11950.5,
+      "itot_ma": 587.3,
+      "power_w": 7.02,
+      "zcd_lock_mean": 2.6,
+      "zcd_lock_max": 5,
+      "zcd_miss_max": 1,
+      "zcd_miss_frac_pct": 9.4
+    },
+    {
+      "tag": "step_up_120_to_180",
+      "duty_pm": 180,
+      "rpm_mean": 4318.6,
+      "rpm_stdev": 138.2,
+      "rpm_cv_pct": 3.2,
+      "vbus_mv": 11956.1,
+      "itot_ma": 1363.3,
+      "power_w": 16.3,
+      "zcd_lock_mean": 1.8,
+      "zcd_lock_max": 5,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 25.0
+    },
+    {
+      "tag": "step_dn_180_to_120",
+      "duty_pm": 120,
+      "rpm_mean": 2573.2,
+      "rpm_stdev": 71.4,
+      "rpm_cv_pct": 2.77,
+      "vbus_mv": 11919.5,
+      "itot_ma": 505,
+      "power_w": 6.02,
+      "zcd_lock_mean": 2.6,
+      "zcd_lock_max": 5,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 11.7
+    },
+    {
+      "tag": "step_up_120_to_200",
+      "duty_pm": 200,
+      "rpm_mean": 4814.0,
+      "rpm_stdev": 148.3,
+      "rpm_cv_pct": 3.08,
+      "vbus_mv": 11967.5,
+      "itot_ma": 3379.6,
+      "power_w": 40.45,
+      "zcd_lock_mean": 1.4,
+      "zcd_lock_max": 4,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 28.3
+    },
+    {
+      "tag": "step_dn_200_to_100",
+      "duty_pm": 100,
+      "rpm_mean": 2017.5,
+      "rpm_stdev": 69.9,
+      "rpm_cv_pct": 3.46,
+      "vbus_mv": 11976.5,
+      "itot_ma": 778.3,
+      "power_w": 9.32,
+      "zcd_lock_mean": 2.8,
+      "zcd_lock_max": 5,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 6.7
+    },
+    {
+      "tag": "step_up_100_to_160",
+      "duty_pm": 160,
+      "rpm_mean": 3699.2,
+      "rpm_stdev": 147.4,
+      "rpm_cv_pct": 3.98,
+      "vbus_mv": 11959.1,
+      "itot_ma": 312.7,
+      "power_w": 3.74,
+      "zcd_lock_mean": 2.5,
+      "zcd_lock_max": 9,
+      "zcd_miss_max": 2,
+      "zcd_miss_frac_pct": 18.9
+    }
+  ]
+}
