@@ -43,6 +43,7 @@ FOC_STATE_IDENT_RS = 6
 FOC_STATE_ALIGN_ENC = 7
 FOC_STATE_FLYING_START = 8
 FOC_STATE_IDENT_FLUX = 9
+FOC_STATE_CLOSED_POS = 10
 
 FOC_STATE_NAMES = {
     FOC_STATE_IDLE: "IDLE",
@@ -55,19 +56,27 @@ FOC_STATE_NAMES = {
     FOC_STATE_ALIGN_ENC: "ALIGN_ENC (Hiệu chuẩn MT6701)",
     FOC_STATE_FLYING_START: "FLYING_START (Bắt trớn BEMF)",
     FOC_STATE_IDENT_FLUX: "IDENT_FLUX (Nhận dạng ψf)",
+    FOC_STATE_CLOSED_POS: "CLOSED_POS (Vòng kín Vị trí MT6701)",
 }
 
 FOC_SENSOR_OPEN_LOOP = 0
 FOC_SENSOR_OBSERVER = 1
 FOC_SENSOR_MT6701 = 2
 FOC_SENSOR_SMO = 3
+FOC_SENSOR_HYBRID = 4
 
 FOC_SENSOR_NAMES = {
     FOC_SENSOR_OPEN_LOOP: "Open-Loop",
     FOC_SENSOR_OBSERVER: "Ortega Observer",
     FOC_SENSOR_MT6701: "MT6701 (I2C1)",
     FOC_SENSOR_SMO: "SMO Observer",
+    FOC_SENSOR_HYBRID: "Hybrid (SMO+Ortega)",
 }
+
+SCOPE_TRIG_IMMED = 0
+SCOPE_TRIG_THETA0 = 1
+SCOPE_TRIG_STEP = 2
+SCOPE_LEN = 512
 
 SL_STATE_IDLE = 0
 SL_STATE_ALIGN = 1
@@ -186,6 +195,48 @@ class FocFrame:
     @property
     def theta_deg(self) -> float:
         return self.theta_mdeg / 1000.0
+
+
+@dataclass(frozen=True)
+class ScopeSample:
+    idx: int
+    iu_ma: int
+    iv_ma: int
+    iw_ma: int
+    id_ma: int
+    iq_ma: int
+    vd_mv: int
+    vq_mv: int
+    theta_cdeg: int
+    vbus_mv: int
+    rpm: int
+
+    @property
+    def theta_deg(self) -> float:
+        return self.theta_cdeg / 100.0
+
+
+@dataclass(frozen=True)
+class PosInfoFrame:
+    pos_mdeg: int
+    target_mdeg: int
+    err_mdeg: int
+    kp_mrpm_deg: int
+    ki_mrpm_degs: int
+    kd_milli: int
+    max_rpm: int
+
+    @property
+    def pos_deg(self) -> float:
+        return self.pos_mdeg / 1000.0
+
+    @property
+    def target_deg(self) -> float:
+        return self.target_mdeg / 1000.0
+
+    @property
+    def err_deg(self) -> float:
+        return self.err_mdeg / 1000.0
 
 
 def crc8(data: bytes) -> int:
@@ -338,16 +389,16 @@ def build_foc_open(vq_mv: int, erpm: int, direction: int) -> str:
 def build_foc_iq(iq_ma: int, sensor: int = FOC_SENSOR_OBSERVER) -> str:
     if iq_ma < -15000 or iq_ma > 15000:
         raise ValueError("iq_ma must be in -15000..15000")
-    if sensor not in (FOC_SENSOR_OBSERVER, FOC_SENSOR_MT6701, FOC_SENSOR_SMO):
-        raise ValueError("sensor must be OBSERVER (1), MT6701 (2), or SMO (3)")
+    if sensor not in (FOC_SENSOR_OBSERVER, FOC_SENSOR_MT6701, FOC_SENSOR_SMO, FOC_SENSOR_HYBRID):
+        raise ValueError("sensor must be OBSERVER (1), MT6701 (2), SMO (3), or HYBRID (4)")
     return wrap_frame(f"FOC_IQ,{int(iq_ma)},{int(sensor)}")
 
 
 def build_foc_rpm(target_rpm: int, direction: int, sensor: int = FOC_SENSOR_OBSERVER) -> str:
     if target_rpm < 0 or target_rpm > 14000:
         raise ValueError("target_rpm must be in 0..14000")
-    if sensor not in (FOC_SENSOR_OBSERVER, FOC_SENSOR_MT6701, FOC_SENSOR_SMO):
-        raise ValueError("sensor must be OBSERVER (1), MT6701 (2), or SMO (3)")
+    if sensor not in (FOC_SENSOR_OBSERVER, FOC_SENSOR_MT6701, FOC_SENSOR_SMO, FOC_SENSOR_HYBRID):
+        raise ValueError("sensor must be OBSERVER (1), MT6701 (2), SMO (3), or HYBRID (4)")
     return wrap_frame(f"FOC_RPM,{int(target_rpm)},{1 if direction else 0},{int(sensor)}")
 
 
@@ -405,8 +456,8 @@ def build_foc_adv(
         raise ValueError("slew_rpm_s must be in 0..50000")
     if fw_max_ma < 0 or fw_max_ma > 6000:
         raise ValueError("fw_max_ma must be in 0..6000")
-    if not (10000 <= regen_start_mv and regen_max_mv > regen_start_mv + 100 and regen_max_mv <= 18000):
-        raise ValueError("regen voltage band must satisfy 10000 <= start, max > start+100, max <= 18000 mV")
+    if not (10000 <= regen_start_mv and regen_max_mv >= regen_start_mv + 100 and regen_max_mv <= 18000):
+        raise ValueError("regen voltage band must satisfy 10000 <= start, max >= start+100, max <= 18000 mV")
     return wrap_frame(
         f"FOC_ADV,{int(slew_rpm_s)},{int(fw_max_ma)},"
         f"{int(regen_start_mv)},{int(regen_max_mv)},{1 if fly_en else 0}"
@@ -417,12 +468,121 @@ def build_foc_get_id() -> str:
     return wrap_frame("FOC_GET_ID")
 
 
+def build_foc_v4(dob_bw_hz: int, j_0p1_ukgm2: int, mod_max_pm: int) -> str:
+    if not (0 <= dob_bw_hz <= 100):
+        raise ValueError("dob_bw_hz must be in 0..100")
+    if not (1 <= j_0p1_ukgm2 <= 500000):
+        raise ValueError("j_0p1_ukgm2 must be in 1..500000")
+    if not (700 <= mod_max_pm <= 1050):
+        raise ValueError("mod_max_pm must be in 700..1050")
+    return wrap_frame(f"FOC_V4,{int(dob_bw_hz)},{int(j_0p1_ukgm2)},{int(mod_max_pm)}")
+
+
+def build_foc_v5(dt_comp_pm: int, h6_kr_mohm: int, delay_comp_en: bool = True) -> str:
+    if not (0 <= dt_comp_pm <= 40):
+        raise ValueError("dt_comp_pm must be in 0..40")
+    if not (0 <= h6_kr_mohm <= 2000):
+        raise ValueError("h6_kr_mohm must be in 0..2000")
+    return wrap_frame(f"FOC_V5,{int(dt_comp_pm)},{int(h6_kr_mohm)},{1 if delay_comp_en else 0}")
+
+
+def build_foc_perf(reset: bool = False) -> str:
+    return wrap_frame("FOC_PERF,0" if reset else "FOC_PERF")
+
+
+def build_foc_cap(decim: int = 1, trig: int = SCOPE_TRIG_IMMED, avg: int = 1) -> str:
+    if not (1 <= decim <= 16):
+        raise ValueError("decim must be in 1..16")
+    if trig not in (SCOPE_TRIG_IMMED, SCOPE_TRIG_THETA0, SCOPE_TRIG_STEP):
+        raise ValueError("trig must be 0 (IMMED), 1 (THETA0), or 2 (STEP)")
+    if avg not in (1, 2, 4, 8):
+        raise ValueError("avg must be 1, 2, 4, or 8")
+    if avg > 1 and trig != SCOPE_TRIG_THETA0:
+        raise ValueError("Coherent averaging (avg > 1) requires THETA0 trigger (trig=1)")
+    if avg > 1:
+        return wrap_frame(f"FOC_CAP,{int(decim)},{int(trig)},{int(avg)}")
+    return wrap_frame(f"FOC_CAP,{int(decim)},{int(trig)}")
+
+
+def build_foc_cap_stat() -> str:
+    return wrap_frame("FOC_CAP_STAT")
+
+
+def build_foc_cap_get(idx: int) -> str:
+    if not (0 <= idx < SCOPE_LEN):
+        raise ValueError(f"idx must be in 0..{SCOPE_LEN - 1}")
+    return wrap_frame(f"FOC_CAP_GET,{int(idx)}")
+
+
+def build_foc_cap_dump() -> str:
+    return wrap_frame("FOC_CAP_DUMP")
+
+
+def build_foc_save() -> str:
+    return wrap_frame("FOC_SAVE")
+
+
+def build_foc_load() -> str:
+    return wrap_frame("FOC_LOAD")
+
+
+def build_foc_nvm_reset() -> str:
+    return wrap_frame("FOC_NVM_RESET")
+
+
 def build_foc_align() -> str:
     return wrap_frame("FOC_ALIGN")
 
 
 def build_enc_info() -> str:
     return wrap_frame("ENC_INFO")
+
+
+def build_foc_pos(target_mdeg: int) -> str:
+    if not (-360_000_000 <= target_mdeg <= 360_000_000):
+        raise ValueError("target_mdeg must be in -360000000..360000000 (+/-1000 turns)")
+    return wrap_frame(f"FOC_POS,{int(target_mdeg)}")
+
+
+def build_foc_pos_zero() -> str:
+    return wrap_frame("FOC_POS_ZERO")
+
+
+def build_foc_pos_cfg(kp_mrpm_deg: int, ki_mrpm_degs: int, kd_milli: int, max_rpm: int) -> str:
+    if not (0 <= kp_mrpm_deg <= 50000):
+        raise ValueError("kp_mrpm_deg must be in 0..50000")
+    if not (0 <= ki_mrpm_degs <= 50000):
+        raise ValueError("ki_mrpm_degs must be in 0..50000")
+    if not (0 <= kd_milli <= 1000):
+        raise ValueError("kd_milli must be in 0..1000")
+    if not (100 <= max_rpm <= 6000):
+        raise ValueError("max_rpm must be in 100..6000")
+    return wrap_frame(f"FOC_POS_CFG,{int(kp_mrpm_deg)},{int(ki_mrpm_degs)},{int(kd_milli)},{int(max_rpm)}")
+
+
+def build_foc_pos_info() -> str:
+    return wrap_frame("FOC_POS_INFO")
+
+
+def parse_pos_info(line: str) -> Optional[PosInfoFrame]:
+    payload = verify_frame(line)
+    if payload is None:
+        return None
+    parts = payload.split(",")
+    if len(parts) != 9 or parts[0] != "OK" or parts[1] != "POS_INFO":
+        return None
+    try:
+        return PosInfoFrame(
+            pos_mdeg=int(parts[2]),
+            target_mdeg=int(parts[3]),
+            err_mdeg=int(parts[4]),
+            kp_mrpm_deg=int(parts[5]),
+            ki_mrpm_degs=int(parts[6]),
+            kd_milli=int(parts[7]),
+            max_rpm=int(parts[8]),
+        )
+    except ValueError:
+        return None
 
 
 def parse_telemetry(line: str) -> Optional[TelemetryFrame]:
@@ -508,6 +668,36 @@ def parse_foc(line: str) -> Optional[FocFrame]:
             vd_mv=int(parts[9]),
             vq_mv=int(parts[10]),
             obs_locked=int(parts[11]) != 0,
+        )
+    except ValueError:
+        return None
+
+
+def parse_scope_sample(line: str) -> Optional[ScopeSample]:
+    """Parse either streamed `CAP,<idx>,...` or polled `OK,CAP,<idx>,...` frame."""
+    payload = verify_frame(line)
+    if payload is None:
+        return None
+    parts = payload.split(",")
+    if len(parts) == 12 and parts[0] == "CAP":
+        off = 1
+    elif len(parts) == 13 and parts[0] == "OK" and parts[1] == "CAP":
+        off = 2
+    else:
+        return None
+    try:
+        return ScopeSample(
+            idx=int(parts[off + 0]),
+            iu_ma=int(parts[off + 1]),
+            iv_ma=int(parts[off + 2]),
+            iw_ma=int(parts[off + 3]),
+            id_ma=int(parts[off + 4]),
+            iq_ma=int(parts[off + 5]),
+            vd_mv=int(parts[off + 6]),
+            vq_mv=int(parts[off + 7]),
+            theta_cdeg=int(parts[off + 8]),
+            vbus_mv=int(parts[off + 9]),
+            rpm=int(parts[off + 10]),
         )
     except ValueError:
         return None

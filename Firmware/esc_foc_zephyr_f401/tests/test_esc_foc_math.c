@@ -34,6 +34,22 @@ static void test_fast_sincos_accuracy(void)
     }
     assert(max_sin_err < 1.0e-4f);
     assert(max_cos_err < 1.0e-4f);
+
+    /* Verify fast single-precision atan2f accuracy across all 4 quadrants & axes (< 5e-5 rad) */
+    float max_atan_err = 0.0f;
+    for (int i = 0; i < 3600; ++i) {
+        float ang = -ESC_FOC_PI + (float)i * (ESC_FOC_TWO_PI / 3600.0f);
+        float y = sinf(ang), x = cosf(ang);
+        float got = esc_foc_fast_atan2f(y, x);
+        float ref = atan2f(y, x);
+        float err = fabsf(esc_foc_wrap_pi(got - ref));
+        if (err > max_atan_err) max_atan_err = err;
+    }
+    assert(max_atan_err < 5.0e-5f);
+    assert(esc_foc_fast_atan2f(0.0f, 0.0f) == 0.0f);
+    assert(fabsf(esc_foc_fast_atan2f(1.0f, 0.0f) - ESC_FOC_HALF_PI) < 1e-5f);
+    assert(fabsf(esc_foc_fast_atan2f(-1.0f, 0.0f) + ESC_FOC_HALF_PI) < 1e-5f);
+    assert(fabsf(esc_foc_fast_atan2f(0.0f, -1.0f) - ESC_FOC_PI) < 1e-5f);
 }
 
 static void test_clarke_park_roundtrip_and_cm_rejection(void)

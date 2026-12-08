@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 
 from esc_gui.protocol import (
     FocFrame,
+    ScopeSample,
     SensorlessFrame,
     TelemetryFrame,
     build_cal_zero,
@@ -21,14 +22,28 @@ from esc_gui.protocol import (
     build_enc_info,
     build_foc_adv,
     build_foc_align,
+    build_foc_cap,
+    build_foc_cap_dump,
+    build_foc_cap_get,
+    build_foc_cap_stat,
     build_foc_cfg,
     build_foc_get_id,
     build_foc_ident,
     build_foc_ident_flux,
     build_foc_iq,
+    build_foc_load,
+    build_foc_nvm_reset,
     build_foc_open,
+    build_foc_perf,
     build_foc_pi,
+    build_foc_pos,
+    build_foc_pos_cfg,
+    build_foc_pos_info,
+    build_foc_pos_zero,
     build_foc_rpm,
+    build_foc_save,
+    build_foc_v4,
+    build_foc_v5,
     build_info,
     build_limit,
     build_pair,
@@ -169,6 +184,14 @@ class EscDebugMainWindow(QMainWindow):
         self.tab_foc.foc_rpm_requested.connect(
             lambda rpm, dr, sens: self._safe_send(build_foc_rpm, rpm, dr, sens)
         )
+        self.tab_foc.foc_pos_requested.connect(
+            lambda mdeg: self._safe_send(build_foc_pos, mdeg)
+        )
+        self.tab_foc.foc_pos_zero_requested.connect(lambda: self._safe_send(build_foc_pos_zero))
+        self.tab_foc.foc_pos_cfg_requested.connect(
+            lambda kp, ki, kd, mrpm: self._safe_send(build_foc_pos_cfg, kp, ki, kd, mrpm)
+        )
+        self.tab_foc.foc_pos_info_requested.connect(lambda: self._safe_send(build_foc_pos_info))
         self.tab_foc.foc_cfg_requested.connect(
             lambda *args: self._safe_send(build_foc_cfg, *args)
         )
@@ -178,11 +201,29 @@ class EscDebugMainWindow(QMainWindow):
         self.tab_foc.foc_adv_requested.connect(
             lambda slew, fw, rs, rm, fly: self._safe_send(build_foc_adv, slew, fw, rs, rm, fly)
         )
+        self.tab_foc.foc_v4_requested.connect(
+            lambda dob, j, mod: self._safe_send(build_foc_v4, dob, j, mod)
+        )
+        self.tab_foc.foc_v5_requested.connect(
+            lambda dt, kr, dc: self._safe_send(build_foc_v5, dt, kr, dc)
+        )
+        self.tab_foc.foc_perf_requested.connect(
+            lambda rst: self._safe_send(build_foc_perf, rst)
+        )
         self.tab_foc.foc_ident_requested.connect(lambda: self._safe_send(build_foc_ident))
         self.tab_foc.foc_ident_flux_requested.connect(lambda: self._safe_send(build_foc_ident_flux))
         self.tab_foc.foc_get_id_requested.connect(lambda: self._safe_send(build_foc_get_id))
         self.tab_foc.foc_align_requested.connect(lambda: self._safe_send(build_foc_align))
         self.tab_foc.enc_info_requested.connect(lambda: self._safe_send(build_enc_info))
+        self.tab_foc.foc_save_requested.connect(lambda: self._safe_send(build_foc_save))
+        self.tab_foc.foc_load_requested.connect(lambda: self._safe_send(build_foc_load))
+        self.tab_foc.foc_nvm_reset_requested.connect(lambda: self._safe_send(build_foc_nvm_reset))
+        self.tab_foc.foc_cap_requested.connect(
+            lambda dec, trig, avg: self._safe_send(build_foc_cap, dec, trig, avg)
+        )
+        self.tab_foc.foc_cap_stat_requested.connect(lambda: self._safe_send(build_foc_cap_stat))
+        self.tab_foc.foc_cap_get_requested.connect(lambda idx: self._safe_send(build_foc_cap_get, idx))
+        self.tab_foc.foc_cap_dump_requested.connect(lambda: self._safe_send(build_foc_cap_dump))
         self.tab_foc.stop_requested.connect(self.trigger_estop)
 
         # Console manual command
@@ -193,6 +234,7 @@ class EscDebugMainWindow(QMainWindow):
         self.transport.telemetry_received.connect(self._on_telemetry)
         self.transport.sensorless_received.connect(self._on_sensorless)
         self.transport.foc_received.connect(self._on_foc)
+        self.transport.scope_sample_received.connect(self._on_scope_sample)
         self.transport.response_received.connect(self._on_response)
         self.transport.log_line.connect(self.side_panel.append_log)
 
@@ -221,6 +263,9 @@ class EscDebugMainWindow(QMainWindow):
         self.transport.send_command(build_info())
 
     def disconnect_device(self) -> None:
+        self.tab_foc._scope_poll_timer.stop()
+        self.tab_foc._scope_repair_timer.stop()
+        self.tab_foc._pos_poll_timer.stop()
         self.transport.disconnect_port()
 
     def set_mock_load(self, load: LoadPreset) -> None:
@@ -234,7 +279,7 @@ class EscDebugMainWindow(QMainWindow):
         try:
             frame = builder(*args)
         except ValueError as exc:
-            self.side_panel.append_log(f"LOCAL ERR: {exc}")
+            self.side_panel.append_log("SYS", f"LOCAL ERR: {exc}")
             return
         self.transport.send_command(frame)
 
@@ -277,6 +322,9 @@ class EscDebugMainWindow(QMainWindow):
         self.tab_foc.update_foc(foc)
         self.side_panel.auto_evaluate_foc(foc)
 
+    def _on_scope_sample(self, samp: ScopeSample) -> None:
+        self.tab_foc.on_scope_sample(samp)
+
     def _on_response(self, ok: bool, tag: str, extra: list[str]) -> None:
         if ok and tag == "CAL_DONE":
             self.tab_sensors.set_cal_done_text(extra)
@@ -287,8 +335,25 @@ class EscDebugMainWindow(QMainWindow):
             self.top_bar.set_imax_ma(self.tab_sensors.imax_spin.value())
         elif ok and tag == "ENC_INFO":
             self.tab_foc.update_enc_info(extra)
+        elif ok and tag == "POS_INFO":
+            self.tab_foc.update_pos_info(extra)
         elif ok and tag == "FOC_ID":
             self.tab_foc.update_foc_id(extra)
+        elif ok and tag == "CAP_STAT":
+            self.tab_foc.update_scope_stat(extra)
+        elif ok and tag == "CAP_DONE":
+            self.tab_foc.on_scope_dump_done(extra)
+        elif ok and tag == "FOC_PERF":
+            self.tab_foc.update_perf(extra)
+        elif not ok and (tag.startswith("CAP_") or tag == "NO_SCOPE"):
+            self.tab_foc.on_scope_error(tag)
+        elif tag in ("FOC_SAVE", "FOC_LOAD", "FOC_NVM_RESET", "NO_NVM") or tag.startswith("NVM_"):
+            self.tab_foc.update_nvm_status(ok, tag, extra)
+            if ok and tag == "FOC_LOAD":
+                self._safe_send(build_foc_get_id)
+                self._safe_send(build_info)
+                self._safe_send(build_enc_info)
+                self._safe_send(build_foc_pos_info)
 
     def _on_theme_changed(self, is_dark: bool) -> None:
         self.top_bar.theme_btn.setText("Light" if is_dark else "Dark")

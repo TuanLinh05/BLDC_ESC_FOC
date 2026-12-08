@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System">
+  <sys:Double x:Key="Space1">4</sys:Double>
+  <sys:Double x:Key="Space2">8</sys:Double>
+  <sys:Double x:Key="Space3">12</sys:Double>
+  <sys:Double x:Key="Space4">16</sys:Double>
+  <sys:Double x:Key="Space6">24</sys:Double>
+
+  <Thickness x:Key="PaddingCard">12,10</Thickness>
+  <Thickness x:Key="PaddingCardCompact">10,8</Thickness>
+  <Thickness x:Key="PaddingTopBar">14,6</Thickness>
+  <Thickness x:Key="PaddingPage">12,8</Thickness>
+  <Thickness x:Key="PaddingPill">10,3</Thickness>
+</ResourceDictionary>

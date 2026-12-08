@@ -1,0 +1,60 @@
+{
+  "port": "COM23",
+  "timestamp": "2026-12-08 14:12:47",
+  "fw": "3.8.0-foc-f401",
+  "foc_id_sq": {
+    "n": 512,
+    "id_min_a": -0.137,
+    "id_max_a": 1.586
+  },
+  "cog_info": "OK,COG_INFO,1,1,308,130,100",
+  "foc_trap_ff0": {
+    "n_trj": 141,
+    "n_cap": 512,
+    "pos_err_rms_deg": 19.417,
+    "pos_err_max_deg": 38.529,
+    "vel_err_rms_rpm": 54.65,
+    "vel_err_max_rpm": 199.0,
+    "final_err_deg": 0.044
+  },
+  "foc_trap_ff100": {
+    "n_trj": 141,
+    "n_cap": 512,
+    "pos_err_rms_deg": 1.008,
+    "pos_err_max_deg": 2.618,
+    "vel_err_rms_rpm": 17.88,
+    "vel_err_max_rpm": 66.6,
+    "final_err_deg": 0.088
+  },
+  "foc_sin_ff0": {
+    "n_trj": 261,
+    "n_cap": 512,
+    "pos_err_rms_deg": 16.163,
+    "pos_err_max_deg": 24.568,
+    "vel_err_rms_rpm": 29.38,
+    "vel_err_max_rpm": 111.0,
+    "final_err_deg": 0.241
+  },
+  "foc_sin_ff100": {
+    "n_trj": 258,
+    "n_cap": 512,
+    "pos_err_rms_deg": 1.333,
+    "pos_err_max_deg": 4.333,
+    "vel_err_rms_rpm": 11.72,
+    "vel_err_max_rpm": 40.64,
+    "final_err_deg": 0.154
+  },
+  "sixstep_trap_ff100": {
+    "n_trj": 141,
+    "n_cap": 512,
+    "pos_err_rms_deg": 1.689,
+    "pos_err_max_deg": 5.592,
+    "vel_err_rms_rpm": 30.82,
+    "vel_err_max_rpm": 114.6,
+    "final_err_deg": 0.066
+  },
+  "flash_save": "OK,FOC_SAVE,1,0",
+  "vbus_min_v": 12.142,
+  "vbus_peak_v": 12.24,
+  "fault_seen": 0
+}

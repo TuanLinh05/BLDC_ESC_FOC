@@ -72,3 +72,21 @@ Mở trực tiếp 2 file `.3mf` trong thư mục `3MF_A1_PETG_0p4/` bằng **Ba
    - Đưa **cạnh ngắn `150 mm` phía không có tụ (phía dây motor)** trượt từ cửa trước (`-Y`) vào 2 khe ray cho tới khi chạm vách chặn phía sau → **3 tụ hóa đen** nằm gọn trong khu vực mở thoáng `65 mm` phía trước.
    - Cắm chốt **`07_Chot_Chan_Board`** vào lỗ vuông đầu trước ray trái để khóa chống trượt.
    - Luồn bó **3 dây pha motor** theo khe bên **Phải (`+X`)** dọc trụ phải; luồn bó **dây tín hiệu MT6701** theo khe bên **Trái (`-X`)** dọc trụ trái xuống MCU dưới gầm board.
+
+---
+
+## 5. Bàn 3 (MỚI): Bộ Kim Chỉ Góc Cân Bằng Động + Vành Thước Đo Góc `360°` (Gắn thẳng lên gá đã in!)
+
+Mở trực tiếp **[`3MF_A1_PETG_0p4/Plate_03_Bo_Kim_Va_Thuoc_Do_Goc_360_A1_PETG_0p4.3mf`](3MF_A1_PETG_0p4/Plate_03_Bo_Kim_Va_Thuoc_Do_Goc_360_A1_PETG_0p4.3mf)** (**`73,7 phút` / `1,23 giờ`**, **`17,3 g` PETG**, lớp mịn `0,12 mm`, đặc `100%` để đảm bảo phân bố khối lượng cân bằng động chuẩn xác, **`0 g` support**, không brim):
+
+- **3 kim chỉ góc cân bằng động cho trục `Ø3,17 mm` (`CoM < 0,004 mm`, đầu mũi tên nhọn `0°` ↔ đuôi tròn đối trọng `180°` không bao giờ nhầm chiều)**:
+  - `12a_Kim_Chi_Goc_Chat_D3p22_1cham` (**1 chấm trên đuôi**): lỗ `Ø3,22 mm` (ép chặt).
+  - `12b_Kim_Chi_Goc_Chuan_D3p30` (**0 chấm**): lỗ `Ø3,30 mm` (ép chuẩn bằng tay).
+  - `12c_Kim_Chi_Goc_Thoang_D3p38_2cham` (**2 chấm**): lỗ `Ø3,38 mm` (thoáng nhẹ).
+- **Vành thước đo góc `360°` (`13_Vanh_Thuoc_Do_Goc_360`) + `4 ×` Chân đỡ bắt vít (`14_Chan_Do_Thuoc_Goc`)**:
+  - Vạch nổi `0,60 mm` chia độ mỗi **`10°`**, vạch dài mỗi **`30°`**, vạch đậm + số nổi **`0`, `90`, `180`, `270`** (có thể quẹt nhẹ bút lông dầu màu tương phản lên đỉnh vạch nổi và sống mũi tên để đọc siêu rõ từ xa!).
+  - **Cách lắp trong 30 giây (không cần tháo motor hay 2 ốc MT6701 đang bắt)**:
+    1. Bắt `2` chân đỡ `14` vào **2 lỗ M3 còn trống** trên tấm xanh (hoặc bắt cả `4` chân vào đủ 4 lỗ `±22, ±16` bằng **`M3×16`** sẵn có; chân dày `3,2 mm` nên vít `M3×16` vẫn ăn hết đai ốc trong khay MT6701 phía dưới).
+    2. Đặt thẳng vành thước `13` từ trên xuống khớp vào các chốt định vị của chân đỡ `14` (vành nằm cao `21,5 mm`, cách vỏ chuông quay `3,5 mm`).
+    3. Ấn kim chỉ góc `12` (chọn cỡ lỗ vừa tay nhất trong 3 cỡ `a/b/c`) thẳng xuống trục thép `Ø3,17 mm` — mũi kim nằm cao hơn mặt vạch chia **`+4,2 mm`**, quay `360°` tự do không va chạm.
+

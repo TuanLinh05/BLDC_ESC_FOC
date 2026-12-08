@@ -10,12 +10,13 @@ extern "C" {
 
 #define ESC_FOC_SCOPE_LEN       512u
 #define ESC_FOC_SCOPE_FS_HZ     16000u
+#define ESC_FOC_SCOPE_MAX_AVG   8u
 
 typedef enum {
     ESC_SCOPE_IDLE      = 0,
     ESC_SCOPE_ARMED     = 1, /* Waiting for trigger condition */
     ESC_SCOPE_CAPTURING = 2, /* Filling 512-sample buffer at 16 kHz / decim */
-    ESC_SCOPE_READY     = 3, /* Frozen complete snapshot ready for USB dump */
+    ESC_SCOPE_READY     = 3, /* Frozen complete snapshot ready for lock-free USB dump */
 } esc_scope_state_t;
 
 typedef enum {
@@ -40,19 +41,24 @@ typedef struct {
 
 typedef struct {
     volatile esc_scope_state_t state;
+    volatile uint32_t          gen;            /* Incremented on each arm to guard async USB dump */
     esc_scope_trig_t           trig_mode;
     uint8_t                    decim;          /* 1..16 (1 = 16 kHz, 2 = 8 kHz, ...) */
     uint8_t                    decim_cnt;
-    uint16_t                   count;          /* Captured samples [0..512] */
+    uint8_t                    avg_target;     /* Coherent phase-locked sweeps (1, 2, 4, or 8) */
+    uint8_t                    avg_done;       /* Completed sweeps [0..avg_target] */
+    volatile uint16_t          count;          /* Captured samples [0..512] in current/final sweep */
     uint16_t                   arm_ticks;      /* Timeout watchdog in ARMED state */
     uint16_t                   prev_theta_cdeg;
     bool                       prev_theta_valid;
     volatile bool              step_event;     /* Latched by control thread on setpoint step */
     esc_foc_scope_sample_t     buf[ESC_FOC_SCOPE_LEN];
+    int32_t                    acc[ESC_FOC_SCOPE_LEN][5]; /* Sub-mA coherent accumulator: iu,iv,iw,id,iq */
 } esc_foc_scope_t;
 
 void     esc_foc_scope_init(esc_foc_scope_t *sc);
 int      esc_foc_scope_arm(esc_foc_scope_t *sc, uint8_t decim, esc_scope_trig_t trig);
+int      esc_foc_scope_arm_avg(esc_foc_scope_t *sc, uint8_t decim, esc_scope_trig_t trig, uint8_t avg_cycles);
 void     esc_foc_scope_notify_step(esc_foc_scope_t *sc);
 void     esc_foc_scope_push_isr(esc_foc_scope_t *sc,
                                 float ia_a, float ib_a, float ic_a,

@@ -31,13 +31,16 @@ from esc_gui.protocol import (
     ESC_MODE_SENSORLESS,
     ESC_MODE_STATIC,
     ESC_MODE_STEP6,
+    FOC_SENSOR_HYBRID,
     FOC_SENSOR_MT6701,
     FOC_SENSOR_OBSERVER,
     FOC_SENSOR_OPEN_LOOP,
     FOC_SENSOR_SMO,
+    SCOPE_LEN,
     FOC_STATE_ALIGN,
     FOC_STATE_ALIGN_ENC,
     FOC_STATE_CLOSED_IQ,
+    FOC_STATE_CLOSED_POS,
     FOC_STATE_CLOSED_RPM,
     FOC_STATE_FLYING_START,
     FOC_STATE_IDENT_FLUX,
@@ -149,10 +152,14 @@ class EscBoardSimulator:
         self.foc_obs_locked = False
         self.foc_elapsed_ms = 0
         self.foc_spd_int = 0.0
+        self.foc_pos_hold_a = 0.0
         self.foc_enc_present = True
         self.foc_enc_cal = False
         self.foc_enc_zero_mdeg = 0
         self.foc_enc_dir = 1
+        self.foc_pos_mech_rad = 0.0
+        self.foc_pos_target_rad = 0.0
+        self.foc_pos_hold_a = 0.0
         self.foc_ident_done = False
         self.foc_ident_ls_done = False
         self.foc_ident_flux_done = False
@@ -162,7 +169,7 @@ class EscBoardSimulator:
             "ls_uh": 25,
             "flux_uwb": 895,
             "obs_dt_pm": 21,
-            "curr_bw_hz": 250,
+            "curr_bw_hz": 350,
             "iq_max_ma": 6000,
             "obs_bw_rads": 2000,
             "spd_kp_ua": 2000,
@@ -172,7 +179,31 @@ class EscBoardSimulator:
             "regen_start_mv": 12800,
             "regen_max_mv": 13600,
             "fly_en": 1,
+            "dob_bw_hz": 15,
+            "j_0p1_ukgm2": 45,
+            "mod_max_pm": 900,
+            "deadtime_pm": 12,
+            "h6_kr_mohm": 700,
+            "delay_comp_en": 1,
+            "pos_kp_mrpm": 6000,
+            "pos_ki_mrpm": 45000,
+            "pos_kd_milli": 150,
+            "pos_max_rpm": 1500,
         }
+        # v3.5 Scope (512 samples + coherent averaging), ISR DWT profiler & Sector-5 Flash NVM
+        self.scope_state = 0  # 0=IDLE, 3=READY
+        self.scope_decim = 1
+        self.scope_trig = 0
+        self.scope_avg = 1
+        self.scope_samples: list[tuple[int, int, int, int, int, int, int, int, int, int]] = []
+        self._pending_lines: list[str] = []
+        self.isr_last_0p1us = 238
+        self.isr_max_0p1us = 264
+        self.isr_overruns = 0
+        self.isr_count = 16000
+        self.nvm_seq = 0
+        self.nvm_slot = 0
+        self.nvm_saved: Optional[dict[str, object]] = None
 
         self.pulse_active = False
         self.pulse_rem_ms = 0
@@ -184,6 +215,61 @@ class EscBoardSimulator:
         self.cal_zero_mv = [vdda_mv // 2] * 4
         self.calibrated = False
         self._rng = random.Random(42)
+
+    def drain_pending_lines(self) -> list[str]:
+        out = self._pending_lines
+        self._pending_lines = []
+        return out
+
+    def _populate_scope_capture(self, decim: int, trig: int, avg: int = 1) -> None:
+        self.scope_decim = decim
+        self.scope_trig = trig
+        self.scope_avg = avg
+        fs = 16000.0 / float(decim)
+        dt = 1.0 / fs
+        pp = max(1, int(self.foc_par["pole_pairs"]))
+        rpm = self.foc_rpm_f if abs(self.foc_rpm_f) > 50.0 else 3000.0
+        iq_a = self.foc_iq_a if abs(self.foc_iq_a) > 0.05 else 1.5
+        id_a = self.foc_id_a
+        vd_mv = int(round(self.foc_vd_v * 1000.0))
+        vq_mv = int(round((self.foc_vq_v if abs(self.foc_vq_v) > 0.1 else 2.4) * 1000.0))
+        vbus_mv = int(round(self.v_bus_v * 1000.0))
+        w_e = rpm * pp * (2.0 * math.pi / 60.0)
+        th = 0.0 if trig == 1 else self.foc_theta_rad
+        if self.foc_par["mod_max_pm"] > 950:
+            ovm_h5 = 0.14
+        elif self.foc_par["h6_kr_mohm"] >= 300:
+            ovm_h5 = 0.025
+        elif self.foc_par["deadtime_pm"] > 0:
+            ovm_h5 = 0.08
+        else:
+            ovm_h5 = 0.13
+        noise_sigma = 0.032 / math.sqrt(float(max(1, avg)))
+        buf: list[tuple[int, int, int, int, int, int, int, int, int, int]] = []
+        for k in range(SCOPE_LEN):
+            t = k * dt
+            ang = (th + w_e * t) % (2.0 * math.pi)
+            c, s = math.cos(ang), math.sin(ang)
+            ia = id_a * c - iq_a * s + ovm_h5 * iq_a * math.sin(5.0 * ang) + self._rng.gauss(0.0, noise_sigma)
+            ib = id_a * s + iq_a * c - ovm_h5 * iq_a * math.cos(5.0 * ang) + self._rng.gauss(0.0, noise_sigma)
+            iu = ia
+            iv = -0.5 * ia + 0.8660254 * ib
+            iw = -0.5 * ia - 0.8660254 * ib
+            th_cdeg = int(round(ang * (18000.0 / math.pi))) % 36000
+            buf.append((
+                int(round(iu * 1000.0)),
+                int(round(iv * 1000.0)),
+                int(round(iw * 1000.0)),
+                int(round(id_a * 1000.0)),
+                int(round(iq_a * 1000.0)),
+                vd_mv,
+                vq_mv,
+                th_cdeg,
+                vbus_mv,
+                int(round(rpm)),
+            ))
+        self.scope_samples = buf
+        self.scope_state = 3
 
     def _clear_outputs(self) -> None:
         self.static_phase = ["OFF", "OFF", "OFF"]
@@ -210,6 +296,7 @@ class EscBoardSimulator:
         self.foc_obs_locked = False
         self.foc_elapsed_ms = 0
         self.foc_spd_int = 0.0
+        self.foc_pos_hold_a = 0.0
 
     def _latch_fault(self, bit: int) -> None:
         self._clear_outputs()
@@ -595,7 +682,7 @@ class EscBoardSimulator:
                 self.foc_state = self.foc_target_mode
                 self.foc_spd_int = 0.35 * sign
         elif self.foc_state == FOC_STATE_CLOSED_IQ:
-            self.foc_obs_locked = self.foc_sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO)
+            self.foc_obs_locked = self.foc_sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO, FOC_SENSOR_HYBRID)
             self.foc_id_a = 0.0
             self.foc_iq_a += (self.foc_iq_ref_a - self.foc_iq_a) * min(1.0, dt_s * 40.0)
             # No-load equilibrium: iq_nl ~ 0.25 + 0.00012 * |rpm|
@@ -605,7 +692,7 @@ class EscBoardSimulator:
             self.foc_vd_v = 0.0
             self.foc_vq_v = self.foc_iq_a * rs + flux * w_e
         elif self.foc_state == FOC_STATE_CLOSED_RPM:
-            self.foc_obs_locked = self.foc_sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO)
+            self.foc_obs_locked = self.foc_sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO, FOC_SENSOR_HYBRID)
             ref_rpm = self.foc_target_rpm * sign
             err = ref_rpm - self.foc_rpm_f
             kp = self.foc_par["spd_kp_ua"] * 1.0e-6
@@ -620,8 +707,25 @@ class EscBoardSimulator:
             w_e = self.foc_rpm_f * pp * (2.0 * math.pi / 60.0)
             self.foc_vd_v = 0.0
             self.foc_vq_v = self.foc_iq_a * rs + flux * w_e
+        elif self.foc_state == FOC_STATE_CLOSED_POS:
+            self.foc_obs_locked = False
+            err_deg = (self.foc_pos_target_rad - self.foc_pos_mech_rad) * (180.0 / math.pi)
+            pos_kp = self.foc_par["pos_kp_mrpm"] * 0.001
+            pos_max = float(self.foc_par["pos_max_rpm"])
+            brake_rpm = math.sqrt(max(0.0, 3900.0 * abs(err_deg) / 3.0))
+            lim_rpm = min(pos_max, max(brake_rpm, min(pos_max, pos_kp * 15.0)))
+            vel_cmd = max(-lim_rpm, min(lim_rpm, pos_kp * err_deg))
+            self.foc_rpm_f += (vel_cmd - self.foc_rpm_f) * min(1.0, dt_s * 18.0)
+            self.foc_id_a = 0.0
+            self.foc_iq_ref_a = max(-iq_max, min(iq_max, (vel_cmd - self.foc_rpm_f) * 0.0045))
+            self.foc_iq_a += (self.foc_iq_ref_a - self.foc_iq_a) * min(1.0, dt_s * 50.0)
+            w_e = self.foc_rpm_f * pp * (2.0 * math.pi / 60.0)
+            self.foc_vd_v = 0.0
+            self.foc_vq_v = self.foc_iq_a * rs + flux * w_e
 
-        w_e_now = self.foc_rpm_f * pp * (2.0 * math.pi / 60.0)
+        w_m_now = self.foc_rpm_f * (2.0 * math.pi / 60.0)
+        self.foc_pos_mech_rad += w_m_now * dt_s
+        w_e_now = w_m_now * pp
         self.foc_theta_rad = (self.foc_theta_rad + w_e_now * dt_s) % (2.0 * math.pi)
 
     def handle_command(self, line: str) -> str:
@@ -665,7 +769,7 @@ class EscBoardSimulator:
 
         if cmd == "INFO":
             return wrap_frame(
-                f"OK,INFO,3.3.0-foc-sensorless-sim,{self.imax_ma},{self.vmin_mv},{self.vmax_mv},"
+                f"OK,INFO,3.9.0-foc-sensorless-sim,{self.imax_ma},{self.vmin_mv},{self.vmax_mv},"
                 f"{self.max_duty_pm},{int(self.calibrated)},"
                 f"{self.cal_zero_mv[0]},{self.cal_zero_mv[1]},{self.cal_zero_mv[2]},{self.cal_zero_mv[3]}"
             )
@@ -925,7 +1029,12 @@ class EscBoardSimulator:
 
         if cmd == "FOC_IQ" and len(tok) == 3:
             iq_ma, sensor = int(tok[1]), int(tok[2])
-            if self.mode == ESC_MODE_FAULT or sensor not in (FOC_SENSOR_OBSERVER, FOC_SENSOR_MT6701, FOC_SENSOR_SMO):
+            if self.mode == ESC_MODE_FAULT or sensor not in (
+                FOC_SENSOR_OBSERVER,
+                FOC_SENSOR_MT6701,
+                FOC_SENSOR_SMO,
+                FOC_SENSOR_HYBRID,
+            ):
                 return wrap_frame("ERR,FOC_IQ_REJECT")
             if abs(iq_ma) < 10:
                 self._clear_outputs()
@@ -935,7 +1044,7 @@ class EscBoardSimulator:
                 return wrap_frame("ERR,FOC_IQ_REJECT")
             iq_a = iq_ma * 0.001
             new_dir = 1 if iq_a < 0 else 0
-            is_sl = sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO)
+            is_sl = sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO, FOC_SENSOR_HYBRID)
             if self.mode != ESC_MODE_FOC or self.foc_state == FOC_STATE_IDLE:
                 self._clear_outputs()
                 self.mode = ESC_MODE_FOC
@@ -956,7 +1065,7 @@ class EscBoardSimulator:
                     return wrap_frame("ERR,FOC_IQ_REJECT")
                 self.foc_iq_ref_a = iq_a
                 self.foc_target_mode = FOC_STATE_CLOSED_IQ
-                if self.foc_state == FOC_STATE_CLOSED_RPM:
+                if self.foc_state in (FOC_STATE_CLOSED_RPM, FOC_STATE_CLOSED_POS):
                     self.foc_state = FOC_STATE_CLOSED_IQ
             self.last_hb_ms = self.t_ms
             self.hb_seen = True
@@ -967,16 +1076,17 @@ class EscBoardSimulator:
             if (
                 self.mode == ESC_MODE_FAULT
                 or direction not in (0, 1)
-                or sensor not in (FOC_SENSOR_OBSERVER, FOC_SENSOR_MT6701, FOC_SENSOR_SMO)
+                or sensor not in (FOC_SENSOR_OBSERVER, FOC_SENSOR_MT6701, FOC_SENSOR_SMO, FOC_SENSOR_HYBRID)
             ):
                 return wrap_frame("ERR,FOC_RPM_REJECT")
             if rpm == 0:
                 self._clear_outputs()
                 self.mode = ESC_MODE_IDLE
                 return wrap_frame("OK,FOC_RPM")
-            if not (300 <= rpm <= 14000) or self._check_faults(check_uvp=True) != ESC_FAULT_NONE:
+            min_rpm = 1 if sensor == FOC_SENSOR_MT6701 else 300
+            if not (min_rpm <= rpm <= 14000) or self._check_faults(check_uvp=True) != ESC_FAULT_NONE:
                 return wrap_frame("ERR,FOC_RPM_REJECT")
-            is_sl = sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO)
+            is_sl = sensor in (FOC_SENSOR_OBSERVER, FOC_SENSOR_SMO, FOC_SENSOR_HYBRID)
             if self.mode != ESC_MODE_FOC or self.foc_state == FOC_STATE_IDLE:
                 self._clear_outputs()
                 self.mode = ESC_MODE_FOC
@@ -995,13 +1105,79 @@ class EscBoardSimulator:
                     or (is_sl and direction != self.foc_dir)
                 ):
                     return wrap_frame("ERR,FOC_RPM_REJECT")
+                self.foc_dir = direction
                 self.foc_target_rpm = float(rpm)
                 self.foc_target_mode = FOC_STATE_CLOSED_RPM
-                if self.foc_state == FOC_STATE_CLOSED_IQ:
+                if self.foc_state in (FOC_STATE_CLOSED_IQ, FOC_STATE_CLOSED_POS):
                     self.foc_state = FOC_STATE_CLOSED_RPM
             self.last_hb_ms = self.t_ms
             self.hb_seen = True
             return wrap_frame("OK,FOC_RPM")
+
+        if cmd == "FOC_POS" and len(tok) == 2:
+            target_mdeg = int(tok[1])
+            if (
+                self.mode == ESC_MODE_FAULT
+                or not self.foc_enc_present
+                or not self.foc_enc_cal
+                or not (-360_000_000 <= target_mdeg <= 360_000_000)
+                or self._check_faults(check_uvp=True) != ESC_FAULT_NONE
+            ):
+                return wrap_frame("ERR,FOC_POS_REJECT")
+            target_rad = target_mdeg * (math.pi / 180000.0)
+            if self.mode != ESC_MODE_FOC or self.foc_state == FOC_STATE_IDLE:
+                self._clear_outputs()
+                self.mode = ESC_MODE_FOC
+                self.foc_sensor = FOC_SENSOR_MT6701
+                self.foc_dir = 0
+                self.foc_pos_target_rad = target_rad
+                self.foc_target_mode = FOC_STATE_CLOSED_POS
+                self.foc_state = FOC_STATE_CLOSED_POS
+            else:
+                if (
+                    self.foc_sensor != FOC_SENSOR_MT6701
+                    or self.foc_state not in (FOC_STATE_CLOSED_POS, FOC_STATE_CLOSED_RPM, FOC_STATE_CLOSED_IQ)
+                ):
+                    return wrap_frame("ERR,FOC_POS_REJECT")
+                self.foc_pos_target_rad = target_rad
+                self.foc_target_mode = FOC_STATE_CLOSED_POS
+                self.foc_state = FOC_STATE_CLOSED_POS
+            self.last_hb_ms = self.t_ms
+            self.hb_seen = True
+            return wrap_frame("OK,FOC_POS")
+
+        if cmd == "FOC_POS_ZERO":
+            if self.mode == ESC_MODE_FAULT:
+                return wrap_frame("ERR,FOC_POS_ZERO_REJECT")
+            self.foc_pos_mech_rad = 0.0
+            if self.foc_state == FOC_STATE_CLOSED_POS:
+                self.foc_pos_target_rad = 0.0
+                self.foc_pos_hold_a = 0.0
+            self.last_hb_ms = self.t_ms
+            self.hb_seen = True
+            return wrap_frame("OK,FOC_POS_ZERO")
+
+        if cmd == "FOC_POS_CFG" and len(tok) == 5:
+            kp_m, ki_m, kd_m, max_rpm = [int(x) for x in tok[1:]]
+            if not (0 <= kp_m <= 50000 and 0 <= ki_m <= 50000 and 0 <= kd_m <= 1000 and 100 <= max_rpm <= 6000):
+                return wrap_frame("ERR,FOC_POS_CFG_RANGE")
+            self.foc_par.update({
+                "pos_kp_mrpm": kp_m,
+                "pos_ki_mrpm": ki_m,
+                "pos_kd_milli": kd_m,
+                "pos_max_rpm": max_rpm,
+            })
+            return wrap_frame("OK,FOC_POS_CFG")
+
+        if cmd == "FOC_POS_INFO":
+            pos_mdeg = int(round(self.foc_pos_mech_rad * (180000.0 / math.pi)))
+            tgt_mdeg = int(round(self.foc_pos_target_rad * (180000.0 / math.pi)))
+            err_mdeg = tgt_mdeg - pos_mdeg
+            return wrap_frame(
+                f"OK,POS_INFO,{pos_mdeg},{tgt_mdeg},{err_mdeg},"
+                f"{self.foc_par['pos_kp_mrpm']},{self.foc_par['pos_ki_mrpm']},"
+                f"{self.foc_par['pos_kd_milli']},{self.foc_par['pos_max_rpm']}"
+            )
 
         if cmd == "FOC_CFG" and len(tok) == 8:
             if self.foc_state != FOC_STATE_IDLE:
@@ -1073,7 +1249,7 @@ class EscBoardSimulator:
                 and 0 <= fw_ma <= 6000
                 and fw_ma <= int(0.85 * self.foc_par["iq_max_ma"])
                 and 10000 <= r_start
-                and r_max > r_start + 100
+                and r_max >= r_start + 100
                 and r_max <= 18000
                 and fly_en in (0, 1)
             ):
@@ -1099,6 +1275,134 @@ class EscBoardSimulator:
                 f"OK,FOC_ID,{self.foc_par['rs_mohm']},{self.foc_par['ls_uh']},"
                 f"{self.foc_par['flux_uwb']},{self.foc_par['obs_dt_pm']},{flags:02X}"
             )
+
+        if cmd == "FOC_V4" and len(tok) == 4:
+            dob_hz, j_tenth, mod_pm = int(tok[1]), int(tok[2]), int(tok[3])
+            if not (0 <= dob_hz <= 100 and 1 <= j_tenth <= 500000 and 700 <= mod_pm <= 1050):
+                return wrap_frame("ERR,FOC_V4_RANGE")
+            self.foc_par["dob_bw_hz"] = dob_hz
+            self.foc_par["j_0p1_ukgm2"] = j_tenth
+            self.foc_par["mod_max_pm"] = mod_pm
+            return wrap_frame("OK,FOC_V4")
+
+        if cmd == "FOC_V5" and len(tok) == 4:
+            dt_pm, kr_m, dc_en = int(tok[1]), int(tok[2]), int(tok[3])
+            if not (0 <= dt_pm <= 40 and 0 <= kr_m <= 2000 and dc_en in (0, 1)):
+                return wrap_frame("ERR,FOC_V5_RANGE")
+            self.foc_par["deadtime_pm"] = dt_pm
+            self.foc_par["h6_kr_mohm"] = kr_m
+            self.foc_par["delay_comp_en"] = dc_en
+            return wrap_frame("OK,FOC_V5")
+
+        if cmd == "FOC_PERF" and len(tok) in (1, 2):
+            if len(tok) == 2:
+                arg = int(tok[1])
+                if arg not in (0, 1):
+                    return wrap_frame("ERR,FOC_PERF_PARAM")
+                if arg == 0:
+                    self.isr_max_0p1us = self.isr_last_0p1us
+                    self.isr_overruns = 0
+            return wrap_frame(
+                f"OK,FOC_PERF,{self.isr_last_0p1us},{self.isr_max_0p1us},{self.isr_overruns},{self.isr_count}"
+            )
+
+        if cmd == "FOC_CAP" and len(tok) in (3, 4):
+            decim, trig = int(tok[1]), int(tok[2])
+            avg = int(tok[3]) if len(tok) == 4 else 1
+            if not (1 <= decim <= 16 and 0 <= trig <= 2 and avg in (1, 2, 4, 8)):
+                return wrap_frame("ERR,FOC_CAP_PARAM")
+            if avg > 1 and trig != 1:
+                return wrap_frame("ERR,FOC_CAP_PARAM")
+            self._populate_scope_capture(decim, trig, avg)
+            return wrap_frame("OK,FOC_CAP")
+
+        if cmd == "FOC_CAP_STAT":
+            fs_hz = 16000 // max(1, self.scope_decim)
+            return wrap_frame(
+                f"OK,CAP_STAT,{self.scope_state},{len(self.scope_samples)},{self.scope_decim},{fs_hz},{self.scope_avg}"
+            )
+
+        if cmd == "FOC_CAP_GET" and len(tok) == 2:
+            idx = int(tok[1])
+            if not (0 <= idx < SCOPE_LEN):
+                return wrap_frame("ERR,CAP_GET_IDX")
+            if self.scope_state != 3 or idx >= len(self.scope_samples):
+                return wrap_frame("ERR,CAP_NOT_READY")
+            s = self.scope_samples[idx]
+            return wrap_frame(
+                f"OK,CAP,{idx},{s[0]},{s[1]},{s[2]},{s[3]},{s[4]},{s[5]},{s[6]},{s[7]},{s[8]},{s[9]}"
+            )
+
+        if cmd == "FOC_CAP_DUMP":
+            if self.scope_state != 3 or not self.scope_samples:
+                return wrap_frame("ERR,CAP_NOT_READY")
+            self._pending_lines = [
+                wrap_frame(
+                    f"CAP,{i},{s[0]},{s[1]},{s[2]},{s[3]},{s[4]},{s[5]},{s[6]},{s[7]},{s[8]},{s[9]}"
+                )
+                for i, s in enumerate(self.scope_samples)
+            ]
+            self._pending_lines.append(wrap_frame(f"OK,CAP_DONE,{len(self.scope_samples)}"))
+            return wrap_frame(f"OK,CAP_DUMP,{len(self.scope_samples)}")
+
+        if cmd == "FOC_SAVE":
+            if self.mode != ESC_MODE_IDLE or self.foc_state != FOC_STATE_IDLE:
+                return wrap_frame("ERR,NVM_BUSY")
+            self.nvm_seq += 1
+            self.nvm_slot = (self.nvm_seq - 1) % 1024
+            self.nvm_saved = {
+                "foc_par": dict(self.foc_par),
+                "cal_zero_mv": list(self.cal_zero_mv),
+                "calibrated": self.calibrated,
+                "ident_done": self.foc_ident_done,
+                "ident_ls_done": self.foc_ident_ls_done,
+                "ident_flux_done": self.foc_ident_flux_done,
+                "enc_cal": self.foc_enc_cal,
+                "enc_zero_mdeg": self.foc_enc_zero_mdeg,
+                "enc_dir": self.foc_enc_dir,
+            }
+            return wrap_frame(f"OK,FOC_SAVE,{self.nvm_seq},{self.nvm_slot}")
+
+        if cmd == "FOC_LOAD":
+            if self.mode != ESC_MODE_IDLE or self.foc_state != FOC_STATE_IDLE:
+                return wrap_frame("ERR,NVM_BUSY")
+            if self.nvm_saved is None:
+                return wrap_frame("ERR,NVM_EMPTY")
+            self.foc_par.update(self.nvm_saved["foc_par"])  # type: ignore[arg-type]
+            self.cal_zero_mv = list(self.nvm_saved["cal_zero_mv"])  # type: ignore[arg-type]
+            self.calibrated = bool(self.nvm_saved["calibrated"])
+            self.foc_ident_done = bool(self.nvm_saved["ident_done"])
+            self.foc_ident_ls_done = bool(self.nvm_saved["ident_ls_done"])
+            self.foc_ident_flux_done = bool(self.nvm_saved["ident_flux_done"])
+            self.foc_enc_cal = bool(self.nvm_saved["enc_cal"])
+            self.foc_enc_zero_mdeg = int(self.nvm_saved["enc_zero_mdeg"])  # type: ignore[arg-type]
+            self.foc_enc_dir = int(self.nvm_saved["enc_dir"])  # type: ignore[arg-type]
+            return wrap_frame(f"OK,FOC_LOAD,{self.nvm_seq},{self.nvm_slot}")
+
+        if cmd == "FOC_NVM_RESET":
+            if self.mode != ESC_MODE_IDLE or self.foc_state != FOC_STATE_IDLE:
+                return wrap_frame("ERR,NVM_BUSY")
+            self.nvm_saved = None
+            self.nvm_seq = 0
+            self.nvm_slot = 0
+            self.foc_ident_done = False
+            self.foc_ident_ls_done = False
+            self.foc_ident_flux_done = False
+            self.foc_enc_cal = False
+            self.foc_enc_zero_mdeg = 0
+            self.foc_enc_dir = 1
+            self.calibrated = False
+            self.cal_zero_mv = [self.vdda_mv // 2] * 4
+            self.foc_par.update({
+                "pole_pairs": 7, "rs_mohm": 105, "ls_uh": 25, "flux_uwb": 895,
+                "obs_dt_pm": 21, "curr_bw_hz": 350, "iq_max_ma": 6000, "obs_bw_rads": 2000,
+                "spd_kp_ua": 2000, "spd_ki_ua": 12000, "slew_rpm_s": 6000, "fw_max_ma": 0,
+                "regen_start_mv": 12800, "regen_max_mv": 13600, "fly_en": 1,
+                "dob_bw_hz": 15, "j_0p1_ukgm2": 45, "mod_max_pm": 900,
+                "deadtime_pm": 12, "h6_kr_mohm": 700, "delay_comp_en": 1,
+                "pos_kp_mrpm": 6000, "pos_ki_mrpm": 45000, "pos_kd_milli": 150, "pos_max_rpm": 1500,
+            })
+            return wrap_frame("OK,FOC_NVM_RESET")
 
         if cmd == "FOC_ALIGN":
             if (

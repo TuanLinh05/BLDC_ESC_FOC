@@ -96,7 +96,7 @@ void esc_foc_obs_update(esc_foc_obs_t *obs, float v_alpha, float v_beta,
     if (obs == NULL || dt_s <= 0.0f || dt_s > 0.01f) {
         return;
     }
-    if (!isfinite(v_alpha) || !isfinite(v_beta) || !isfinite(i_alpha) || !isfinite(i_beta)) {
+    if (!isfinite(v_alpha + v_beta + i_alpha + i_beta)) {
         return;
     }
 
@@ -104,30 +104,26 @@ void esc_foc_obs_update(esc_foc_obs_t *obs, float v_alpha, float v_beta,
     float eta_a = obs->x_alpha - obs->ls_h * i_alpha;
     float eta_b = obs->x_beta - obs->ls_h * i_beta;
 
-    float psi_f  = obs->flux_wb;
-    float psi_f2 = psi_f * psi_f;
-    float eta2   = eta_a * eta_a + eta_b * eta_b;
+    float psi_f   = obs->flux_wb;
+    float inv_psi = 1.0f / psi_f;
+    float eta2    = eta_a * eta_a + eta_b * eta_b;
 
     /* Normalized Ortega nonlinear flux-norm error:
      * err_norm = 1 - (||eta|| / psi_f)^2, clamped to [-1.5, +1.5] so explicit Euler
      * integration is provably bounded and never blows up under step transients! */
-    float ratio2   = eta2 / psi_f2;
+    float ratio2   = eta2 * (inv_psi * inv_psi);
     float err_norm = esc_foc_clampf(1.0f - ratio2, -1.5f, 1.5f);
 
-    /* Ensure Euler stability: radial correction step <= 0.45 per tick */
-    float k_rad = 0.5f * obs->obs_bw_rads;
-    float max_k = 0.45f / dt_s;
-    if (k_rad > max_k) {
-        k_rad = max_k;
+    /* Ensure Euler stability: radial correction step <= 0.45 per tick (no 1/dt_s vdiv!) */
+    float k_dt = 0.5f * obs->obs_bw_rads * dt_s;
+    if (k_dt > 0.45f) {
+        k_dt = 0.45f;
     }
-    float corr = k_rad * err_norm;
+    float corr_dt = k_dt * err_norm;
 
-    /* State integration: dx/dt = v_s - Rs * i_s + corr * eta */
-    float dx_a = v_alpha - obs->rs_ohm * i_alpha + corr * eta_a;
-    float dx_b = v_beta - obs->rs_ohm * i_beta + corr * eta_b;
-
-    obs->x_alpha += dx_a * dt_s;
-    obs->x_beta  += dx_b * dt_s;
+    /* State integration: x[k+1] = x[k] + (v_s - Rs * i_s) * dt + corr_dt * eta */
+    obs->x_alpha += (v_alpha - obs->rs_ohm * i_alpha) * dt_s + corr_dt * eta_a;
+    obs->x_beta  += (v_beta  - obs->rs_ohm * i_beta)  * dt_s + corr_dt * eta_b;
 
     /* Hard safety clamp on flux state magnitude (<= 4 * psi_f) */
     float x_lim = 4.0f * psi_f;
@@ -139,11 +135,11 @@ void esc_foc_obs_update(esc_foc_obs_t *obs, float v_alpha, float v_beta,
     obs->eta_beta  = obs->x_beta - obs->ls_h * i_beta;
 
     float eta_mag = sqrtf(obs->eta_alpha * obs->eta_alpha + obs->eta_beta * obs->eta_beta);
-    float ratio   = eta_mag / psi_f;
+    float ratio   = eta_mag * inv_psi;
     obs->flux_ratio += 0.05f * (ratio - obs->flux_ratio);
 
     if (eta_mag > 0.1f * psi_f) {
-        float theta_obs = esc_foc_wrap_2pi(atan2f(obs->eta_beta, obs->eta_alpha));
+        float theta_obs = esc_foc_wrap_2pi(esc_foc_fast_atan2f(obs->eta_beta, obs->eta_alpha));
         esc_foc_pll_update(&obs->pll, theta_obs, dt_s);
     }
 

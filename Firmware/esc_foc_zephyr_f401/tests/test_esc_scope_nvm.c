@@ -141,7 +141,9 @@ static void test_nvm_wear_leveling_torn_write_crc_and_reset(void)
     /* 2. Save real 2026-12-07 COM23 Auto-ID calibration record & verify exact round-trip */
     esc_nvm_record_t rec;
     memset(&rec, 0, sizeof(rec));
-    rec.flags              = ESC_NVM_FLAG_CAL_VALID | ESC_NVM_FLAG_IDENT_RS | ESC_NVM_FLAG_IDENT_LS | ESC_NVM_FLAG_IDENT_FLUX;
+    rec.flags              = ESC_NVM_FLAG_CAL_VALID | ESC_NVM_FLAG_IDENT_RS | ESC_NVM_FLAG_IDENT_LS |
+                             ESC_NVM_FLAG_IDENT_FLUX | ESC_NVM_FLAG_HOME_CAL |
+                             (uint16_t)(3u << ESC_NVM_BOOTSONG_SHIFT); /* Boot song #2 (Nokia) */
     rec.cal_zero_mv[0]     = 1636u;
     rec.cal_zero_mv[1]     = 1636u;
     rec.cal_zero_mv[2]     = 1636u;
@@ -170,12 +172,24 @@ static void test_nvm_wear_leveling_torn_write_crc_and_reset(void)
     rec.vmin_mv            = 9000u;
     rec.vmax_mv            = 15500u;
     rec.max_duty_permille  = 600u;
+    rec.pos_kp_rpm_deg     = 3.25f;
+    rec.pos_ki_mrpm_degs   = 450u;
+    rec.pos_kd_milli       = 75u;
+    rec.pos_max_rpm        = 1800u;
+    rec.deadtime_x10000    = 120u;   /* 0.0120 */
+    rec.home_zero_u16      = 23170u; /* ~127.27 deg persistent dial 0-deg Home */
 
     assert(esc_nvm_save(&be, &rec, &st) == 0);
     assert(st.valid && st.seq == 1u && st.slot_idx == 0u && flash.erase_count == 0u);
     assert(esc_nvm_load(&be, &out, &st) == 0);
     assert(st.seq == 1u && st.slot_idx == 0u);
+    assert(out.version == ESC_NVM_VERSION && out.version == 4u);
     assert(out.cal_zero_mv[3] == 1641u && fabsf(out.rs_ohm - 0.115f) < 1e-6f && fabsf(out.ls_h - 14.0e-6f) < 1e-9f);
+    assert(fabsf(out.pos_kp_rpm_deg - 3.25f) < 1e-5f && out.pos_ki_mrpm_degs == 450u);
+    assert(out.pos_kd_milli == 75u && out.pos_max_rpm == 1800u);
+    assert(out.deadtime_x10000 == 120u && out.home_zero_u16 == 23170u);
+    assert((out.flags & ESC_NVM_FLAG_HOME_CAL) != 0u);
+    assert(((out.flags & ESC_NVM_BOOTSONG_MASK) >> ESC_NVM_BOOTSONG_SHIFT) == 3u);
 
     /* 3. Simulate mid-write power loss on slot 1 (torn record -> load MUST recover seq=1 cleanly!) */
     rec.rs_ohm = 0.130f;
@@ -210,10 +224,45 @@ static void test_nvm_wear_leveling_torn_write_crc_and_reset(void)
     assert(esc_nvm_load(&be, &out, &st) == -2);
 }
 
+static void test_scope_coherent_phase_averaging(void)
+{
+    esc_foc_scope_t sc;
+    esc_foc_scope_init(&sc);
+
+    /* Coherent averaging >1 MUST reject IMMED/STEP and invalid avg counts */
+    assert(esc_foc_scope_arm_avg(&sc, 1u, ESC_SCOPE_TRIG_IMMED, 4u) == -1);
+    assert(esc_foc_scope_arm_avg(&sc, 1u, ESC_SCOPE_TRIG_THETA0, 3u) == -1);
+    assert(esc_foc_scope_arm_avg(&sc, 1u, ESC_SCOPE_TRIG_THETA0, 4u) == 0);
+    assert(sc.avg_target == 4u && sc.state == ESC_SCOPE_ARMED);
+
+    /* Feed synthetic 350 Hz sine wave + alternating +/-200 mA per-sweep noise (cancels over 4 sweeps!) */
+    const float w_e = 2.0f * ESC_FOC_PI * 350.0f;
+    float th = 4.0f;
+    for (int tick = 0; tick < 6000 && sc.state != ESC_SCOPE_READY; ++tick) {
+        th += w_e * 62.5e-6f;
+        if (th >= ESC_FOC_TWO_PI) {
+            th -= ESC_FOC_TWO_PI;
+        }
+        float noise = ((sc.avg_done & 1u) == 0u) ? 0.20f : -0.20f;
+        float iu    = 1.0f * sinf(th) + noise;
+        float iv    = 1.0f * sinf(th - 2.0943951f) - 0.5f * noise;
+        float iw    = 1.0f * sinf(th + 2.0943951f) - 0.5f * noise;
+        esc_foc_scope_push_isr(&sc, iu, iv, iw, noise, 1.0f + noise, 0.1f, 2.4f, th, 12.0f, 3000.0f);
+    }
+    assert(sc.state == ESC_SCOPE_READY && sc.avg_done == 4u && sc.count == ESC_FOC_SCOPE_LEN);
+
+    /* Verify alternating +/-200 mA noise cancelled cleanly on Id (expected ~0 mA) & Iq (~1000 mA) */
+    esc_foc_scope_sample_t s;
+    assert(esc_foc_scope_get(&sc, 100u, &s));
+    assert(abs((int)s.id_ma) <= 5);
+    assert(abs((int)s.iq_ma - 1000) <= 5);
+}
+
 int main(void)
 {
     test_scope_immediate_decim_triggers_and_guards();
+    test_scope_coherent_phase_averaging();
     test_nvm_wear_leveling_torn_write_crc_and_reset();
-    printf("PASS: test_esc_scope_nvm (16 kHz Scope + Sector-5 Append-Only Flash NVM)\n");
+    printf("PASS: test_esc_scope_nvm (16 kHz Scope + Coherent Avg + Sector-5 Flash NVM)\n");
     return 0;
 }

@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #define ESC_NVM_MAGIC       0x45534334u /* "ESC4" */
-#define ESC_NVM_VERSION     1u
+#define ESC_NVM_VERSION     4u
 #define ESC_NVM_SLOT_SIZE   128u        /* 128 KB Sector 5 / 128 B = 1,024 append-only wear-leveled slots */
 
 #define ESC_NVM_FLAG_CAL_VALID     (1u << 0)
@@ -18,6 +18,12 @@ extern "C" {
 #define ESC_NVM_FLAG_IDENT_LS      (1u << 2)
 #define ESC_NVM_FLAG_IDENT_FLUX    (1u << 3)
 #define ESC_NVM_FLAG_ENC_CAL       (1u << 4)
+#define ESC_NVM_FLAG_HOME_CAL      (1u << 5) /* v3.9 Persistent MT6701 absolute dial 0-deg Home */
+
+/* Packed boot chime song selector in flags[11:8]: 0=default(Mario), 1..4=song+1, 15=muted */
+#define ESC_NVM_BOOTSONG_SHIFT     8u
+#define ESC_NVM_BOOTSONG_MASK      0x0F00u
+#define ESC_NVM_BOOTSONG_MUTE      15u
 
 /* Persistent 128-byte record stored append-only in STM32F401 Flash Sector 5 (0x08020000). */
 typedef struct {
@@ -60,9 +66,15 @@ typedef struct {
     uint32_t vmin_mv;
     uint32_t vmax_mv;
     uint16_t max_duty_permille;
-    uint16_t reserved_u16;
+    uint16_t pos_kd_milli;       /* v3.6 Position velocity damping ratio x1000 (0..1000) */
 
-    uint32_t reserved[4];
+    /* v3.5 waveform quality, v3.6 position & v3.9 persistent Home (exact 128 B slot preserved!) */
+    uint16_t deadtime_x10000;    /* Dead-time comp fraction x10000 (0..400 = 0.0000..0.0400) */
+    uint16_t home_zero_u16;      /* v3.9 Persistent MT6701 Home angle [0..65535 -> 0..2*pi, 0.0055 deg] */
+    float    h6_kr_ohm;
+    float    pos_kp_rpm_deg;     /* v3.6 Position proportional gain (RPM/deg, 0..50) */
+    uint16_t pos_ki_mrpm_degs;   /* v3.6 Position integral gain (mRPM/(deg*s), 0..50000) */
+    uint16_t pos_max_rpm;        /* v3.6 Max positioning slew speed (RPM, 100..6000) */
     uint32_t crc32; /* IEEE 802.3 CRC-32 over all preceding bytes */
 } esc_nvm_record_t;
 

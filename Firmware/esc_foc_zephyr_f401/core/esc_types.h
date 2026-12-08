@@ -9,11 +9,11 @@ extern "C" {
 #endif
 
 /* ============================================================================
- * ESC_BTL_01122026 FOC Firmware v3.4 (STM32F401CCU6, Zephyr 3.7.0)
- * Pre-tuned defaults from real bench characterization of A2212 1000KV (2026-12-07)
+ * ESC_BTL_01122026 FOC Firmware v3.9 (STM32F401CCU6, Zephyr 3.7.0)
+ * CCW Dial Alignment, Persistent MT6701 Home Zero, 12V Polyphonic Boot Chime
  * ============================================================================ */
 
-#define ESC_FW_VERSION_STR          "3.4.0-foc-f401"
+#define ESC_FW_VERSION_STR          "3.9.0-foc-f401"
 #define ESC_SYSCLK_HZ               84000000u
 #define ESC_ADC_NUM_CH              8u
 #define ESC_ADC_MAX_RAW             4095u
@@ -89,7 +89,12 @@ typedef enum {
     ESC_FOC_IDENT_RS     = 6u, /* Static 2-pt Rs + dead-time + 2 kHz DFT Ls identification */
     ESC_FOC_ALIGN_ENC    = 7u, /* Automatic MT6701 electrical zero & direction calibration */
     ESC_FOC_FLYING_START = 8u, /* Passive BEMF phase-voltage catch of already-spinning rotor */
-    ESC_FOC_IDENT_FLUX   = 9u  /* Dynamic I-f spin permanent-magnet flux linkage (psi_f) ID */
+    ESC_FOC_IDENT_FLUX   = 9u, /* Dynamic I-f spin permanent-magnet flux linkage (psi_f) ID */
+    ESC_FOC_CLOSED_POS   = 10u, /* Cascaded multi-turn Position PID + braking -> Speed PI (MT6701) */
+    ESC_FOC_ID_SQUARE    = 11u, /* v3.7 d-axis current square-wave step benchmark (rotor locked, Iq=0) */
+    ESC_FOC_STEP6_POS    = 12u, /* v3.7 Sensored 6-Step trapezoidal commutation pos/traj control (MT6701) */
+    ESC_FOC_CAL_COGGING  = 13u, /* v3.8 2-pass CW+CCW self-learning 256-bin Anti-Cogging LUT calibration */
+    ESC_FOC_CHIME        = 14u  /* v3.9 3-voice rotating-phasor polyphonic motor melody (12V startup chime) */
 } esc_foc_state_t;
 
 typedef enum {

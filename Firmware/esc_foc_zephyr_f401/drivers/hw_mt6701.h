@@ -12,6 +12,8 @@ typedef struct {
     bool     present;
     uint16_t raw_14b;   /* 0..16383 */
     float    mech_rad;  /* [0, 2*pi) */
+    uint32_t seq;       /* Monotonic fresh-sample sequence counter (increments per valid I2C read) */
+    uint32_t stamp_cyc; /* DWT->CYCCNT @ 84 MHz captured immediately after I2C STOP */
 } hw_mt6701_sample_t;
 
 /* Initialize STM32 LL I2C1 on PB6 (SCL) / PB7 (SDA) @ 400 kHz (Header J1).
@@ -22,8 +24,11 @@ int  hw_mt6701_init(void);
  * Safe when encoder is unplugged: marks present=false without hanging MCU. */
 bool hw_mt6701_poll(hw_mt6701_sample_t *out);
 
-/* ISR-safe lockless getter of most recent encoder snapshot. */
+/* Thread-safe getter of most recent encoder snapshot. */
 void hw_mt6701_get_latest(hw_mt6701_sample_t *out);
+
+/* Priority-0 ISR fast getter (no irq_lock needed; instant early-out when encoder absent). */
+void hw_mt6701_get_latest_isr(hw_mt6701_sample_t *out);
 
 #ifdef __cplusplus
 }

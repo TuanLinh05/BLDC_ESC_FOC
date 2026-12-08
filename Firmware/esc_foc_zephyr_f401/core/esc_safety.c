@@ -3,6 +3,11 @@
 #include <math.h>
 #include <stddef.h>
 
+#include "esc_chime.h"
+
+#define ESC_CHIME_VBUS_UNPLUG_MV  5000u /* Rearm 12V plug-in melody whenever Vbus drops < 5.0 V */
+#define ESC_CHIME_BOOT_SETTLE_MS  350u  /* Stable 12V dwell before playing boot melody */
+
 static const uint8_t k_step6_table[6][2] = {
     {ESC_PHASE_U, ESC_PHASE_V},
     {ESC_PHASE_U, ESC_PHASE_W},
@@ -157,6 +162,10 @@ void esc_safety_init(esc_safety_t *sm, uint32_t now_ms)
     sm->step6_period_ms = 50u;
     sm->last_hb_ms      = now_ms;
     sm->hb_seen         = false;
+    sm->boot_chime_en   = false;
+    sm->vbus_plug_armed = true;
+    sm->boot_song_id    = (int8_t)ESC_CHIME_DEFAULT_SONG;
+    sm->vbus_valid_ms   = 0u;
 }
 
 void esc_safety_heartbeat(esc_safety_t *sm, uint32_t now_ms)
@@ -351,8 +360,10 @@ static int prepare_foc_entry(esc_safety_t *sm, const esc_meas_t *meas)
     if (check_meas_faults_immediate(sm, meas, true) != ESC_FAULT_NONE) {
         return -1;
     }
-    if (sm->mode != ESC_MODE_FOC && sm->mode != ESC_MODE_IDLE) {
+    if ((sm->mode != ESC_MODE_FOC && sm->mode != ESC_MODE_IDLE) ||
+        (sm->mode == ESC_MODE_FOC && sm->foc.state == ESC_FOC_CHIME)) {
         clear_active_outputs(sm);
+        sm->mode = ESC_MODE_IDLE;
     }
     return 0;
 }
@@ -426,6 +437,139 @@ int esc_safety_cmd_foc_rpm(esc_safety_t *sm, float target_rpm, uint8_t dir,
     return 0;
 }
 
+int esc_safety_cmd_foc_pos(esc_safety_t *sm, float target_rad,
+                           const esc_meas_t *meas, uint32_t now_ms)
+{
+    if (sm == NULL || sm->mode == ESC_MODE_FAULT) {
+        return -1;
+    }
+    if (prepare_foc_entry(sm, meas) != 0) {
+        return -1;
+    }
+    if (esc_foc_start_pos(&sm->foc, target_rad) != 0) {
+        return -1;
+    }
+    sm->mode       = ESC_MODE_FOC;
+    sm->last_hb_ms = now_ms;
+    sm->hb_seen    = true;
+    return 0;
+}
+
+int esc_safety_cmd_foc_id_sq(esc_safety_t *sm, float amp_a, float freq_hz,
+                             const esc_meas_t *meas, uint32_t now_ms)
+{
+    if (sm == NULL || sm->mode == ESC_MODE_FAULT) {
+        return -1;
+    }
+    if (prepare_foc_entry(sm, meas) != 0) {
+        return -1;
+    }
+    if (esc_foc_start_id_square(&sm->foc, amp_a, freq_hz) != 0) {
+        return -1;
+    }
+    sm->mode       = ESC_MODE_FOC;
+    sm->last_hb_ms = now_ms;
+    sm->hb_seen    = true;
+    return 0;
+}
+
+int esc_safety_cmd_foc_traj(esc_safety_t *sm, uint8_t type, float amp_rad,
+                            float param, float ff_gain, bool use_step6,
+                            const esc_meas_t *meas, uint32_t now_ms)
+{
+    if (sm == NULL || sm->mode == ESC_MODE_FAULT) {
+        return -1;
+    }
+    if (prepare_foc_entry(sm, meas) != 0) {
+        return -1;
+    }
+    if (esc_foc_start_traj(&sm->foc, type, amp_rad, param, ff_gain, use_step6) != 0) {
+        return -1;
+    }
+    sm->mode       = ESC_MODE_FOC;
+    sm->last_hb_ms = now_ms;
+    sm->hb_seen    = true;
+    return 0;
+}
+
+int esc_safety_cmd_foc_cal_cogging(esc_safety_t *sm, const esc_meas_t *meas, uint32_t now_ms)
+{
+    if (sm == NULL || sm->mode == ESC_MODE_FAULT) {
+        return -1;
+    }
+    if (prepare_foc_entry(sm, meas) != 0) {
+        return -1;
+    }
+    if (esc_foc_start_cal_cogging(&sm->foc) != 0) {
+        return -1;
+    }
+    sm->mode       = ESC_MODE_FOC;
+    sm->last_hb_ms = now_ms;
+    sm->hb_seen    = true;
+    return 0;
+}
+
+int esc_safety_cmd_foc_pos_zero(esc_safety_t *sm, uint32_t now_ms)
+{
+    if (sm == NULL || sm->mode == ESC_MODE_FAULT) {
+        return -1;
+    }
+    if (esc_foc_zero_pos(&sm->foc) != 0) {
+        return -1;
+    }
+    sm->last_hb_ms = now_ms;
+    sm->hb_seen    = true;
+    return 0;
+}
+
+int esc_safety_cmd_foc_home_set(esc_safety_t *sm, uint32_t now_ms)
+{
+    if (sm == NULL || sm->mode == ESC_MODE_FAULT) {
+        return -1;
+    }
+    if (esc_foc_set_home(&sm->foc) != 0) {
+        return -1;
+    }
+    sm->last_hb_ms = now_ms;
+    sm->hb_seen    = true;
+    return 0;
+}
+
+int esc_safety_cmd_foc_chime(esc_safety_t *sm, uint8_t song_id, const esc_meas_t *meas, uint32_t now_ms)
+{
+    if (prepare_foc_entry(sm, meas) != 0) {
+        return -1;
+    }
+    if (esc_foc_start_chime(&sm->foc, song_id) != 0) {
+        return -1;
+    }
+    sm->mode       = ESC_MODE_FOC;
+    sm->last_hb_ms = now_ms;
+    return 0;
+}
+
+int esc_safety_set_boot_song(esc_safety_t *sm, int8_t song_id)
+{
+    if (sm == NULL || song_id < -1 || song_id >= (int8_t)ESC_CHIME_SONG_COUNT) {
+        return -1;
+    }
+    sm->boot_song_id = song_id;
+    return 0;
+}
+
+void esc_safety_enable_boot_chime(esc_safety_t *sm, bool enable, int8_t song_id)
+{
+    if (sm == NULL) {
+        return;
+    }
+    if (song_id >= -1 && song_id < (int8_t)ESC_CHIME_SONG_COUNT) {
+        sm->boot_song_id = song_id;
+    }
+    sm->boot_chime_en   = enable;
+    sm->vbus_plug_armed = enable;
+    sm->vbus_valid_ms   = 0u;
+}
+
 int esc_safety_cmd_foc_ident(esc_safety_t *sm, const esc_meas_t *meas, uint32_t now_ms)
 {
     if (prepare_foc_entry(sm, meas) != 0) {
@@ -482,10 +626,33 @@ void esc_safety_tick(esc_safety_t *sm, const esc_meas_t *meas, uint32_t now_ms, 
     }
 
     if (!active) {
+        /* 12V plug-in rising-edge polyphonic boot chime (works standalone AND USB-first -> 12V!) */
+        if (sm->mode == ESC_MODE_IDLE && sm->boot_chime_en && sm->boot_song_id >= 0 && meas != NULL) {
+            if (meas->v_bus_mv < ESC_CHIME_VBUS_UNPLUG_MV) {
+                sm->vbus_plug_armed = true;
+                sm->vbus_valid_ms   = 0u;
+            } else if (sm->vbus_plug_armed &&
+                       meas->v_bus_mv >= sm->limits.vmin_mv &&
+                       meas->v_bus_mv <= sm->limits.vmax_mv) {
+                uint32_t next_ms = (uint32_t)sm->vbus_valid_ms + dt_ms;
+                if (next_ms >= ESC_CHIME_BOOT_SETTLE_MS) {
+                    sm->vbus_plug_armed = false;
+                    sm->vbus_valid_ms   = ESC_CHIME_BOOT_SETTLE_MS;
+                    if (esc_foc_start_chime(&sm->foc, (uint8_t)sm->boot_song_id) == 0) {
+                        sm->mode = ESC_MODE_FOC;
+                    }
+                } else {
+                    sm->vbus_valid_ms = (uint16_t)next_ms;
+                }
+            } else {
+                sm->vbus_valid_ms = 0u;
+            }
+        }
         return;
     }
 
-    if (sm->hb_seen && (uint32_t)(now_ms - sm->last_hb_ms) > sm->limits.hb_timeout_ms) {
+    bool is_chime = (sm->mode == ESC_MODE_FOC && sm->foc.state == ESC_FOC_CHIME);
+    if (!is_chime && sm->hb_seen && (uint32_t)(now_ms - sm->last_hb_ms) > sm->limits.hb_timeout_ms) {
         latch_fault(sm, ESC_FAULT_WATCHDOG);
         return;
     }

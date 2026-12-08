@@ -16,25 +16,42 @@ from esc_gui.protocol import (
     ESC_MODE_IDLE,
     ESC_MODE_SENSORLESS,
     ESC_MODE_STATIC,
+    FOC_SENSOR_HYBRID,
     FOC_SENSOR_MT6701,
     FOC_SENSOR_OBSERVER,
     FOC_SENSOR_SMO,
+    FOC_STATE_CLOSED_POS,
     FOC_STATE_FLYING_START,
     FOC_STATE_IDENT_FLUX,
     FOC_STATE_OPEN_VQ,
+    SCOPE_TRIG_IMMED,
+    SCOPE_TRIG_THETA0,
     SL_STATE_ALIGN,
     build_clear,
     build_enc_info,
     build_foc_adv,
     build_foc_align,
+    build_foc_cap,
+    build_foc_cap_get,
+    build_foc_cap_stat,
     build_foc_cfg,
     build_foc_get_id,
     build_foc_ident,
     build_foc_ident_flux,
     build_foc_iq,
+    build_foc_load,
+    build_foc_nvm_reset,
     build_foc_open,
+    build_foc_perf,
     build_foc_pi,
+    build_foc_pos,
+    build_foc_pos_cfg,
+    build_foc_pos_info,
+    build_foc_pos_zero,
     build_foc_rpm,
+    build_foc_save,
+    build_foc_v4,
+    build_foc_v5,
     build_info,
     build_pair,
     build_phase,
@@ -45,7 +62,9 @@ from esc_gui.protocol import (
     build_sl_start,
     build_stop,
     parse_foc,
+    parse_pos_info,
     parse_response,
+    parse_scope_sample,
     parse_sensorless,
     parse_telemetry,
     wrap_frame,
@@ -363,6 +382,7 @@ V3_HARNESS_C = r"""
 #include <stdio.h>
 #include <string.h>
 #include "esc_protocol.h"
+#include "esc_foc_scope.h"
 
 static void mock_enc(void *ctx, esc_enc_status_t *out) {
     (void)ctx;
@@ -371,9 +391,40 @@ static void mock_enc(void *ctx, esc_enc_status_t *out) {
     out->mech_rad = 1.5707963f; /* 90.0 deg */
 }
 
+static uint32_t g_nvm_seq = 0u;
+static int mock_nvm_save(void *ctx, uint32_t *seq, uint32_t *slot) {
+    (void)ctx;
+    *seq  = ++g_nvm_seq;
+    *slot = (g_nvm_seq - 1u) % 1024u;
+    return 0;
+}
+static int mock_nvm_load(void *ctx, uint32_t *seq, uint32_t *slot) {
+    (void)ctx;
+    if (g_nvm_seq == 0u) return -2;
+    *seq  = g_nvm_seq;
+    *slot = (g_nvm_seq - 1u) % 1024u;
+    return 0;
+}
+static int mock_nvm_reset(void *ctx) {
+    (void)ctx;
+    g_nvm_seq = 0u;
+    return 0;
+}
+
+static uint32_t g_perf_ov = 1u;
+static void mock_perf(void *ctx, bool reset, esc_perf_stats_t *out) {
+    (void)ctx;
+    if (reset) g_perf_ov = 0u;
+    out->isr_last_us_x10 = 235u;
+    out->isr_max_us_x10  = reset ? 235u : 289u;
+    out->isr_overruns    = g_perf_ov;
+    out->dma_rate_hz     = 16000u;
+}
+
 int main(void) {
     esc_safety_t sm;
     esc_cal_t cal;
+    esc_foc_scope_t scope;
     esc_raw_sample_t raw = {0};
     esc_meas_t meas = {0};
 
@@ -388,11 +439,18 @@ int main(void) {
     esc_cal_init_default(&cal, raw.vdda_mv);
     esc_sensors_convert(&raw, &cal, &meas);
     esc_safety_init(&sm, 0u);
+    esc_foc_scope_init(&scope);
 
     const esc_proto_hooks_t hooks = {
         .on_cal_zero_req      = NULL,
         .on_stream_period_set = NULL,
         .on_get_enc_status    = mock_enc,
+        .scope                = &scope,
+        .on_scope_dump_req    = NULL,
+        .on_nvm_save          = mock_nvm_save,
+        .on_nvm_load          = mock_nvm_load,
+        .on_nvm_reset         = mock_nvm_reset,
+        .on_get_perf          = mock_perf,
         .ctx                  = NULL,
     };
 
@@ -413,6 +471,34 @@ int main(void) {
             if (esc_proto_format_foc(t_ms, &sm.foc, resp, sizeof(resp)) > 0u) {
                 fputs(resp, stdout);
             }
+        } else if (strcmp(line, "__FILL_SCOPE__") == 0) {
+            for (uint32_t k = 0u; k < ESC_FOC_SCOPE_LEN; ++k) {
+                esc_foc_scope_push_isr(&scope, 1.25f, -0.62f, -0.63f, 0.0f, 1.25f,
+                                       0.1f, 2.4f, 0.5f, 12.01f, 3000.0f);
+            }
+            esc_foc_scope_sample_t s0;
+            if (esc_foc_scope_get(&scope, 0u, &s0) &&
+                esc_proto_format_scope_sample(0u, &s0, resp, sizeof(resp)) > 0u) {
+                fputs(resp, stdout);
+            }
+        } else if (strcmp(line, "__FILL_SCOPE_AVG4__") == 0) {
+            float th = 5.0f;
+            for (uint32_t k = 0u; k < 4000u && scope.state != ESC_SCOPE_READY; ++k) {
+                th += 0.13f;
+                if (th >= 6.2831853f) th -= 6.2831853f;
+                esc_foc_scope_push_isr(&scope, 1.50f, -0.75f, -0.75f, 0.0f, 1.50f,
+                                       0.1f, 2.4f, th, 12.01f, 3000.0f);
+            }
+            esc_foc_scope_sample_t s0;
+            if (esc_foc_scope_get(&scope, 0u, &s0) &&
+                esc_proto_format_scope_sample(0u, &s0, resp, sizeof(resp)) > 0u) {
+                fputs(resp, stdout);
+            }
+        } else if (strcmp(line, "__CAL_ENC__") == 0) {
+            sm.foc.par.enc_calibrated = true;
+            sm.foc.par.enc_zero_rad   = 0.0f;
+            sm.foc.par.enc_dir        = 1;
+            fputs("OK,CAL_ENC*00\n", stdout);
         } else {
             if (esc_proto_handle_line(line, &sm, &meas, &cal, t_ms, &hooks,
                                       resp, sizeof(resp)) > 0u) {
@@ -455,8 +541,11 @@ def test_python_gui_foc_v3_interoperates_with_real_c99_core():
             str(V3_CORE_DIR / "esc_protocol.c"),
             str(V3_CORE_DIR / "esc_safety.c"),
             str(V3_CORE_DIR / "esc_foc_ctrl.c"),
+            str(V3_CORE_DIR / "esc_chime.c"),
             str(V3_CORE_DIR / "esc_foc_observer.c"),
             str(V3_CORE_DIR / "esc_foc_smo.c"),
+            str(V3_CORE_DIR / "esc_foc_scope.c"),
+            str(V3_CORE_DIR / "esc_nvm.c"),
             str(V3_CORE_DIR / "esc_foc_math.c"),
             str(V3_CORE_DIR / "esc_sensors_math.c"),
             "-lm",
@@ -492,14 +581,41 @@ def test_python_gui_foc_v3_interoperates_with_real_c99_core():
                 build_foc_align(),
                 build_stop(),
                 "__TEL__\n",
+                build_foc_v4(20, 45, 1050),
+                build_foc_save(),
+                build_foc_load(),
+                build_foc_nvm_reset(),
+                build_foc_rpm(2600, 0, FOC_SENSOR_HYBRID),
+                "__FOC__\n",
+                build_foc_save(),  # Must be rejected with NVM_BUSY while running!
+                build_foc_cap(1, SCOPE_TRIG_IMMED),
+                "__FILL_SCOPE__\n",
+                build_foc_cap_stat(),
+                build_foc_cap_get(0),
+                build_foc_v5(12, 700, True),
+                build_foc_perf(False),
+                build_foc_perf(True),
+                build_foc_cap(1, SCOPE_TRIG_THETA0, 4),
+                "__FILL_SCOPE_AVG4__\n",
+                build_foc_cap_stat(),
+                build_stop(),
+                build_foc_pos(90000),  # Must reject before enc_calibrated=true
+                "__CAL_ENC__\n",
+                build_foc_pos_cfg(9000, 40000, 200, 1800),
+                build_foc_pos(90000),
+                "__FOC__\n",
+                build_foc_pos_info(),
+                build_foc_pos_zero(),
+                build_foc_pos_info(),
+                build_stop(),
             ]
         )
         run = subprocess.run([str(exe)], input=script, capture_output=True, text=True, check=True)
         lines = [ln for ln in run.stdout.splitlines() if ln.strip()]
-        assert len(lines) == 24
+        assert len(lines) == 51
 
         ok_i, tag_i, extra_i = parse_response(lines[0])
-        assert ok_i and tag_i == "INFO" and "3.3.0-foc-f401" in extra_i[0]
+        assert ok_i and tag_i == "INFO" and "3.9.0-foc-f401" in extra_i[0]
         assert parse_response(lines[1])[:2] == (True, "FOC_CFG")
         assert parse_response(lines[2])[:2] == (True, "FOC_PI")
         assert parse_response(lines[3])[:2] == (True, "FOC_ADV")
@@ -539,5 +655,44 @@ def test_python_gui_foc_v3_interoperates_with_real_c99_core():
         assert parse_response(lines[22])[:2] == (True, "STOP")
         tel_stop = parse_telemetry(lines[23])
         assert tel_stop is not None and tel_stop.mode == ESC_MODE_IDLE
+
+        # v3.4 cross-language parity: FOC_V4, NVM IDLE guard, Hybrid sensor=4, Scope CAP
+        assert parse_response(lines[24])[:2] == (True, "FOC_V4")
+        assert parse_response(lines[25]) == (True, "FOC_SAVE", ["1", "0"])
+        assert parse_response(lines[26]) == (True, "FOC_LOAD", ["1", "0"])
+        assert parse_response(lines[27])[:2] == (True, "FOC_NVM_RESET")
+        assert parse_response(lines[28])[:2] == (True, "FOC_RPM")
+        foc_hyb = parse_foc(lines[29])
+        assert foc_hyb is not None and foc_hyb.sensor_mode == FOC_SENSOR_HYBRID
+        assert parse_response(lines[30]) == (False, "NVM_BUSY", [])
+        assert parse_response(lines[31])[:2] == (True, "FOC_CAP")
+        s_cap = parse_scope_sample(lines[32])
+        assert s_cap is not None and s_cap.idx == 0 and s_cap.iu_ma == 1250 and s_cap.rpm == 3000
+        assert parse_response(lines[33]) == (True, "CAP_STAT", ["3", "512", "1", "16000", "1"])
+        s_get = parse_scope_sample(lines[34])
+        assert s_get is not None and s_get.idx == 0 and s_get.iu_ma == 1250
+        # v3.5 cross-language parity: FOC_V5, FOC_PERF, Coherent 4x Scope
+        assert parse_response(lines[35])[:2] == (True, "FOC_V5")
+        assert parse_response(lines[36]) == (True, "FOC_PERF", ["235", "289", "1", "16000"])
+        assert parse_response(lines[37]) == (True, "FOC_PERF", ["235", "235", "0", "16000"])
+        assert parse_response(lines[38])[:2] == (True, "FOC_CAP")
+        s_avg4 = parse_scope_sample(lines[39])
+        assert s_avg4 is not None and s_avg4.idx == 0 and s_avg4.iu_ma == 1500
+        assert parse_response(lines[40]) == (True, "CAP_STAT", ["3", "512", "1", "16000", "4"])
+        assert parse_response(lines[41])[:2] == (True, "STOP")
+
+        # v3.6 cross-language parity: FOC_POS reject uncal -> cal -> FOC_POS_CFG -> FOC_POS -> POS_INFO -> ZERO
+        assert parse_response(lines[42]) == (False, "FOC_POS_REJECT", [])
+        assert parse_response(lines[44])[:2] == (True, "FOC_POS_CFG")
+        assert parse_response(lines[45])[:2] == (True, "FOC_POS")
+        foc_pos = parse_foc(lines[46])
+        assert foc_pos is not None and foc_pos.state == FOC_STATE_CLOSED_POS
+        assert foc_pos.sensor_mode == FOC_SENSOR_MT6701
+        pi1 = parse_pos_info(lines[47])
+        assert pi1 is not None and pi1.target_mdeg == 90000 and pi1.kp_mrpm_deg == 9000 and pi1.max_rpm == 1800
+        assert parse_response(lines[48])[:2] == (True, "FOC_POS_ZERO")
+        pi2 = parse_pos_info(lines[49])
+        assert pi2 is not None and pi2.pos_mdeg == 0 and pi2.target_mdeg == 0
+        assert parse_response(lines[50])[:2] == (True, "STOP")
     finally:
         shutil.rmtree(stage, ignore_errors=True)

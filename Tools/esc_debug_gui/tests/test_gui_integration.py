@@ -16,8 +16,12 @@ from esc_gui.protocol import (
     ESC_MODE_PWM,
     ESC_MODE_SENSORLESS,
     ESC_MODE_STATIC,
+    FOC_SENSOR_HYBRID,
+    FOC_SENSOR_MT6701,
     FOC_SENSOR_SMO,
+    FOC_STATE_CLOSED_POS,
     FOC_STATE_CLOSED_RPM,
+    SCOPE_LEN,
     SL_STATE_CLOSED,
     build_limit,
     build_ping,
@@ -76,7 +80,8 @@ def test_gui_connect_mock_stage1_sensors_and_theme_toggle(qapp: QApplication):
     finally:
         win.disconnect_device()
         win.close()
-        _pump(qapp, 5)
+        win.deleteLater()
+        _pump(qapp, 8)
 
 
 def test_gui_stage2_fet_and_stage3_pwm_and_estop(qapp: QApplication):
@@ -135,7 +140,8 @@ def test_gui_stage2_fet_and_stage3_pwm_and_estop(qapp: QApplication):
     finally:
         win.disconnect_device()
         win.close()
-        _pump(qapp, 5)
+        win.deleteLater()
+        _pump(qapp, 8)
 
 
 def test_gui_tab4_sensorless_a2212_closed_loop_and_fault_banner(qapp: QApplication):
@@ -194,7 +200,8 @@ def test_gui_tab4_sensorless_a2212_closed_loop_and_fault_banner(qapp: QApplicati
     finally:
         win.disconnect_device()
         win.close()
-        _pump(qapp, 5)
+        win.deleteLater()
+        _pump(qapp, 8)
 
 
 def test_gui_tab6_foc_v3_observer_rpm_encoder_and_theme(qapp: QApplication):
@@ -211,7 +218,7 @@ def test_gui_tab6_foc_v3_observer_rpm_encoder_and_theme(qapp: QApplication):
         assert win.tab_foc.rs_spin.value() == 105
         assert win.tab_foc.ls_spin.value() == 25
         assert win.tab_foc.flux_spin.value() == 895
-        assert win.tab_foc.bw_spin.value() == 250
+        assert win.tab_foc.bw_spin.value() == 350
         assert win.tab_foc.slew_spin.value() == 6000
         assert win.tab_foc.fly_chk.isChecked() is True
 
@@ -240,18 +247,89 @@ def test_gui_tab6_foc_v3_observer_rpm_encoder_and_theme(qapp: QApplication):
         assert win.last_foc.obs_locked is True
         assert win.side_panel.checks["s6_foc"].isChecked() is True
 
-        # Toggle Dark theme cleanly with Tab 6 plots active
+        # Verify Tab 6 v3.4 + v3.5 defaults (DOB=15 Hz, Overmod=900 pm, DT=12 pm, H6-PR=700 mOhm, Hybrid)
+        assert win.tab_foc.dob_bw_spin.value() == 15
+        assert win.tab_foc.mod_max_spin.value() == 900
+        assert win.tab_foc.dt_comp_spin.value() == 12
+        assert win.tab_foc.h6_kr_spin.value() == 700
+        hyb_idx = win.tab_foc.sensor_combo.findData(FOC_SENSOR_HYBRID)
+        assert hyb_idx >= 0
+
+        # Verify NVM save is safely rejected while motor is spinning
+        win.tab_foc.save_nvm_btn.click()
+        _pump(qapp, 8)
+        assert "NVM_BUSY" in win.tab_foc.nvm_status_label.text()
+
+        # Trigger 16 kHz Coherent 4x Scope capture while spinning & verify FFT/THD + ISR perf + auto-repair
+        win.tab_foc.subtabs.setCurrentIndex(1)
+        idx_avg4 = win.tab_foc.scope_avg_combo.findData(4)
+        assert idx_avg4 >= 0
+        win.tab_foc.scope_avg_combo.setCurrentIndex(idx_avg4)
+        assert int(win.tab_foc.scope_trig_combo.currentData()) == 1  # Auto-locked to THETA0
+        win.tab_foc.request_scope_capture()
+        _pump(qapp, 12)
+        assert len(win.tab_foc._scope_samples) == SCOPE_LEN
+        assert "DONE" in win.tab_foc.scope_status_badge.text() and "512/512" in win.tab_foc.scope_status_badge.text()
+        assert "OVR:0" in win.tab_foc.scope_perf_badge.text()
+        assert "THD:" in win.tab_foc.scope_thd_label.text() and "--" not in win.tab_foc.scope_thd_label.text()
+
+        # Verify paced missing-sample auto-repair via FOC_CAP_GET
+        for drop_idx in (17, 128, 511):
+            win.tab_foc._scope_by_idx.pop(drop_idx, None)
+        win.tab_foc._scope_repair_rounds = 0
+        win.tab_foc.on_scope_dump_done([str(SCOPE_LEN)])
+        _pump(qapp, 12)
+        assert len(win.tab_foc._scope_samples) == SCOPE_LEN
+        assert "512/512" in win.tab_foc.scope_status_badge.text()
+        win.tab_foc.subtabs.setCurrentIndex(0)
+
+        # Toggle Dark theme cleanly with Tab 6 + Scope plots active
         win.top_bar.theme_btn.click()
         assert win.theme_mgr.is_dark is True
         win.top_bar.theme_btn.click()
         assert win.theme_mgr.is_dark is False
 
-        # Stop cleanly via Tab 6 stop button
+        # Stop cleanly via Tab 6 stop button, then verify v3.6 Position Control + NVM Save/Load in IDLE
         win.tab_foc.stop_btn.click()
+        win.transport.step_mock(20)
+        _pump(qapp, 8)
+        assert win.tab_foc.pos_kp_spin.value() == 6000
+        assert win.tab_foc.pos_ki_spin.value() == 45000
+        assert win.tab_foc.pos_kd_spin.value() == 150
+        assert win.tab_foc.pos_max_rpm_spin.value() == 1500
+
+        # Align MT6701 -> command +90 deg preset -> verify CLOSED_POS & live Pos KPI -> Zero Home -> STOP
+        win.tab_foc.align_btn.click()
+        for _ in range(12):
+            win.transport.send_command(build_ping())
+            win.transport.step_mock(50)
+            _pump(qapp, 3)
+        win.tab_foc.pos_zero_btn.click()
+        win.tab_foc.pos_preset_btns[90].click()
+        for _ in range(20):
+            win.transport.send_command(build_ping())
+            win.transport.step_mock(50)
+            _pump(qapp, 3)
+        win.tab_foc.pos_info_btn.click()
+        _pump(qapp, 8)
+        assert win.last_foc is not None and win.last_foc.state == FOC_STATE_CLOSED_POS
+        assert win.last_foc.sensor_mode == FOC_SENSOR_MT6701
+        assert "/ +90.0°" in win.tab_foc.pos_label.text()
+
+        win.tab_foc.stop_btn.click()
+        win.transport.step_mock(20)
+        _pump(qapp, 8)
+        win.tab_foc.save_nvm_btn.click()
+        _pump(qapp, 8)
+        assert "Đã lưu" in win.tab_foc.nvm_status_label.text()
+        win.tab_foc.load_nvm_btn.click()
+        _pump(qapp, 8)
+        assert "Đã nạp" in win.tab_foc.nvm_status_label.text()
         win.transport.step_mock(20)
         _pump(qapp, 5)
         assert win.last_telemetry.mode == ESC_MODE_IDLE
     finally:
         win.disconnect_device()
         win.close()
-        _pump(qapp, 5)
+        win.deleteLater()
+        _pump(qapp, 8)

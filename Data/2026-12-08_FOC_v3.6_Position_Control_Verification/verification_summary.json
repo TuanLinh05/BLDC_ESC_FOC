@@ -1,0 +1,33 @@
+{
+  "firmware": "3.6.2-foc-f401",
+  "mode": "C99_SIL_PLANT_CALIBRATED_FROM_REAL_2026_12_07_AND_2026_12_08_COM23_DATA",
+  "tc1_extrapolator_4000rpm": {
+    "v35_zoh_rms_elec_deg": 46.775,
+    "v35_zoh_max_elec_deg": 49.770,
+    "v36_extrap_rms_elec_deg": 0.078,
+    "v36_extrap_max_elec_deg": 0.101
+  },
+  "tc2_position_steps": {
+    "step_10deg": {"final_err_deg": 0.0152, "overshoot_deg": 3.3765, "settle_0p5deg_s": 0.0665},
+    "step_90deg": {"final_err_deg": 0.0161, "overshoot_deg": 3.4504, "settle_0p5deg_s": 0.1523},
+    "step_360deg": {"final_err_deg": 0.0164, "overshoot_deg": 3.5116, "settle_0p5deg_s": 0.2624},
+    "step_1080deg": {"final_err_deg": 0.0161, "overshoot_deg": 3.5068, "settle_0p5deg_s": 0.4274},
+    "step_m540deg": {"final_err_deg": 0.0084, "overshoot_deg": 3.4775, "settle_0p5deg_s": 0.3126}
+  },
+  "tc3_holding_disturbance_12mnm": {
+    "peak_deflection_deg": 9.960,
+    "settled_loaded_err_deg": 0.2898,
+    "holding_iq_a": 1.325
+  },
+  "tc4_reversal_ovp_and_unplug": {
+    "reversal_6turns_vbus_peak_v": 12.106,
+    "reversal_final_err_deg": 0.0132,
+    "mt6701_disconnect_cutoff_us": 62.5
+  },
+  "tc5_12n14p_cogging_crest_v361": {
+    "bare_bell_crest_err_deg": 0.1013,
+    "bare_bell_crest_p2p_deg": 0.0000,
+    "bare_bell_valley_err_deg": 0.0017,
+    "low_kp5_360_err_deg": 1.3333
+  }
+}

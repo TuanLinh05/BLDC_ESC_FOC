@@ -27,6 +27,15 @@ build/
 *.a
 *.exe
 
+# .NET / Avalonia / Visual Studio build & IDE artifacts
+bin/
+obj/
+.vs/
+TestResults/
+*.user
+*.suo
+*.pdb
+
 # IDE & OS metadata
 .vscode/
 .idea/

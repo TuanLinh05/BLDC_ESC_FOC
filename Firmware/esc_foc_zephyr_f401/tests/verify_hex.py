@@ -66,9 +66,9 @@ def main() -> int:
         return 1
 
     info = {
-        "firmware": "3.1.0-foc-f401 (A2212 1000KV 16kHz SVPWM 3us DT + Ortega Flux Observer + MT6701)",
+        "firmware": "3.9.0-foc-f401 (CCW Dial Swap + Persistent MT6701 Home Zero + 12V Polyphonic Boot Chime + Anti-Cogging)",
         "board": "blackpill_f401cc (STM32F401CCU6, 256 KB Flash, 64 KB SRAM)",
-        "hardware": "ESC_BTL_01122026 (TIM1 16 kHz Center-Aligned SVPWM 3000ns DT + ADC1-DMA2_Stream0 + I2C1 PB6/PB7 MT6701)",
+        "hardware": "ESC_BTL_01122026 (TIM1 16 kHz Center-Aligned SVPWM 1202ns DT + HW ADC1-DMA2_Stream0 + I2C1 PB6/PB7 MT6701)",
         "zephyr": "3.7.0",
         "transport": "USB-C CDC ACM only (physical UARTs disabled)",
         "flash_bytes": len(bin_bytes),

@@ -1,0 +1,5 @@
+check,result,detail
+empty_flash_detect,1,returns -2 on 0xFF sector
+com23_cal_roundtrip,1,Rs=115mOhm Ls=14uH flux=895uWb cal=1636..1641
+power_loss_torn_write,1,cut after 12 words safely falls back to seq=1
+wear_level_1030_saves,1,erases=1 final_slot=5 seq=1030

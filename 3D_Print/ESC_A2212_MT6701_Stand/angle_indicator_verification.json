@@ -1,0 +1,94 @@
+{
+  "parts": {
+    "12a_Kim_Chi_Goc_Chat_D3p22_1cham": {
+      "qty": 1,
+      "bbox_mm": [
+        37.48,
+        10.41,
+        9.51
+      ],
+      "volume_cm3_each": 1.17,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat bottom on bed (Tight fit (1 dot on tail))"
+    },
+    "12b_Kim_Chi_Goc_Chuan_D3p30": {
+      "qty": 1,
+      "bbox_mm": [
+        37.43,
+        10.41,
+        9.51
+      ],
+      "volume_cm3_each": 1.17,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat bottom on bed (Standard fit (0 dots on tail))"
+    },
+    "12c_Kim_Chi_Goc_Thoang_D3p38_2cham": {
+      "qty": 1,
+      "bbox_mm": [
+        37.52,
+        10.41,
+        9.51
+      ],
+      "volume_cm3_each": 1.17,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat bottom on bed (Easy fit (2 dots on tail))"
+    },
+    "13_Vanh_Thuoc_Do_Goc_360": {
+      "qty": 1,
+      "bbox_mm": [
+        64.22,
+        58.02,
+        3.83
+      ],
+      "volume_cm3_each": 6.32,
+      "watertight": true,
+      "overhang_gt45_pct": 0.0,
+      "print_orientation": "Flat bottom on bed -> raised 360\u00b0 ticks & numbers UP (0% overhang)"
+    },
+    "14_Chan_Do_Thuoc_Goc": {
+      "qty": 4,
+      "bbox_mm": [
+        13.4,
+        24.9,
+        8.4
+      ],
+      "volume_cm3_each": 1.24,
+      "watertight": true,
+      "overhang_gt45_pct": 0.85,
+      "print_orientation": "Flat side on bed -> 0% overhang (use 2 diagonal or all 4)"
+    }
+  },
+  "balance_check": {
+    "12a_Kim_Chi_Goc_Chat_D3p22_1cham": {
+      "bore_d_mm": 3.22,
+      "com_mm": [
+        -0.00051,
+        -0.0,
+        3.496
+      ],
+      "mass_est_petg_g": 1.49
+    },
+    "12b_Kim_Chi_Goc_Chuan_D3p30": {
+      "bore_d_mm": 3.3,
+      "com_mm": [
+        0.00301,
+        -0.0,
+        3.493
+      ],
+      "mass_est_petg_g": 1.49
+    },
+    "12c_Kim_Chi_Goc_Thoang_D3p38_2cham": {
+      "bore_d_mm": 3.38,
+      "com_mm": [
+        6e-05,
+        -0.0,
+        3.487
+      ],
+      "mass_est_petg_g": 1.48
+    }
+  },
+  "collisions": []
+}

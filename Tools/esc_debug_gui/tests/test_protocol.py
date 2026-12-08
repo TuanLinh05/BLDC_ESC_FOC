@@ -12,14 +12,21 @@ from esc_gui.protocol import (
     ESC_MODE_IDLE,
     ESC_MODE_SENSORLESS,
     ESC_MODE_STATIC,
+    FOC_SENSOR_HYBRID,
     FOC_SENSOR_MT6701,
     FOC_SENSOR_OBSERVER,
     FOC_SENSOR_SMO,
+    FOC_STATE_CLOSED_POS,
     FOC_STATE_CLOSED_RPM,
     FOC_STATE_FLYING_START,
     FOC_STATE_IDENT_FLUX,
+    SCOPE_TRIG_IMMED,
+    SCOPE_TRIG_STEP,
+    SCOPE_TRIG_THETA0,
     SL_STATE_CLOSED,
     FocFrame,
+    PosInfoFrame,
+    ScopeSample,
     SensorlessFrame,
     TelemetryFrame,
     build_cal_zero,
@@ -27,14 +34,28 @@ from esc_gui.protocol import (
     build_enc_info,
     build_foc_adv,
     build_foc_align,
+    build_foc_cap,
+    build_foc_cap_dump,
+    build_foc_cap_get,
+    build_foc_cap_stat,
     build_foc_cfg,
     build_foc_get_id,
     build_foc_ident,
     build_foc_ident_flux,
     build_foc_iq,
+    build_foc_load,
+    build_foc_nvm_reset,
     build_foc_open,
+    build_foc_perf,
     build_foc_pi,
+    build_foc_pos,
+    build_foc_pos_cfg,
+    build_foc_pos_info,
+    build_foc_pos_zero,
     build_foc_rpm,
+    build_foc_save,
+    build_foc_v4,
+    build_foc_v5,
     build_info,
     build_limit,
     build_pair,
@@ -53,7 +74,9 @@ from esc_gui.protocol import (
     evaluate_hi_phase_check,
     evaluate_idle_sensors,
     parse_foc,
+    parse_pos_info,
     parse_response,
+    parse_scope_sample,
     parse_sensorless,
     parse_telemetry,
     verify_frame,
@@ -238,9 +261,51 @@ def test_foc_v3_builders_validation_and_parser():
     assert FOC_STATE_FLYING_START == 8 and FOC_STATE_IDENT_FLUX == 9
 
     with pytest.raises(ValueError):
-        build_foc_iq(500, 0)  # Sensor must be OBSERVER(1), MT6701(2), or SMO(3)
+        build_foc_iq(500, 0)  # Sensor must be OBSERVER(1), MT6701(2), SMO(3), or HYBRID(4)
     with pytest.raises(ValueError):
-        build_foc_iq(500, 4)
+        build_foc_iq(500, 5)
+    assert verify_frame(build_foc_iq(900, FOC_SENSOR_HYBRID)) == "FOC_IQ,900,4"
+    assert verify_frame(build_foc_rpm(2500, 0, FOC_SENSOR_HYBRID)) == "FOC_RPM,2500,0,4"
+    assert verify_frame(build_foc_v4(20, 45, 1020)) == "FOC_V4,20,45,1020"
+    assert verify_frame(build_foc_v5(12, 700, True)) == "FOC_V5,12,700,1"
+    assert verify_frame(build_foc_v5(0, 0, False)) == "FOC_V5,0,0,0"
+    assert verify_frame(build_foc_perf(False)) == "FOC_PERF"
+    assert verify_frame(build_foc_perf(True)) == "FOC_PERF,0"
+    assert verify_frame(build_foc_cap(1, SCOPE_TRIG_THETA0)) == "FOC_CAP,1,1"
+    assert verify_frame(build_foc_cap(1, SCOPE_TRIG_THETA0, 4)) == "FOC_CAP,1,1,4"
+    assert verify_frame(build_foc_cap(1, SCOPE_TRIG_THETA0, 8)) == "FOC_CAP,1,1,8"
+    assert verify_frame(build_foc_cap(2, SCOPE_TRIG_STEP)) == "FOC_CAP,2,2"
+    assert verify_frame(build_foc_cap(4, SCOPE_TRIG_IMMED)) == "FOC_CAP,4,0"
+    assert verify_frame(build_foc_cap_stat()) == "FOC_CAP_STAT"
+    assert verify_frame(build_foc_cap_get(511)) == "FOC_CAP_GET,511"
+    assert verify_frame(build_foc_cap_dump()) == "FOC_CAP_DUMP"
+    assert verify_frame(build_foc_save()) == "FOC_SAVE"
+    assert verify_frame(build_foc_load()) == "FOC_LOAD"
+    assert verify_frame(build_foc_nvm_reset()) == "FOC_NVM_RESET"
+
+    with pytest.raises(ValueError):
+        build_foc_v4(150, 45, 900)  # dob_bw_hz > 100
+    with pytest.raises(ValueError):
+        build_foc_v4(15, 45, 1080)  # mod_max_pm > 1050
+    with pytest.raises(ValueError):
+        build_foc_v5(50, 700, True)  # dt_comp_pm > 40
+    with pytest.raises(ValueError):
+        build_foc_v5(12, 2500, True)  # h6_kr_mohm > 2000
+    with pytest.raises(ValueError):
+        build_foc_cap(0, 0)
+    with pytest.raises(ValueError):
+        build_foc_cap(1, SCOPE_TRIG_THETA0, 3)  # avg not in {1,2,4,8}
+    with pytest.raises(ValueError):
+        build_foc_cap(1, SCOPE_TRIG_IMMED, 4)  # avg > 1 requires THETA0
+    with pytest.raises(ValueError):
+        build_foc_cap_get(512)
+
+    s_stream = parse_scope_sample(wrap_frame("CAP,7,-120,1650,-1530,40,1800,95,2450,12345,12009,3004"))
+    assert isinstance(s_stream, ScopeSample)
+    assert s_stream.idx == 7 and s_stream.iu_ma == -120 and abs(s_stream.theta_deg - 123.45) < 1e-6
+    s_poll = parse_scope_sample(wrap_frame("OK,CAP,8,200,-100,-100,0,500,10,1200,4500,12000,1500"))
+    assert isinstance(s_poll, ScopeSample) and s_poll.idx == 8 and s_poll.rpm == 1500
+    assert parse_scope_sample("CAP,7,-120,1650,-1530,40,1800,95,2450,12345,12009,3004*00\n") is None
     with pytest.raises(ValueError):
         build_foc_rpm(20000, 0, FOC_SENSOR_OBSERVER)
     with pytest.raises(ValueError):
@@ -267,3 +332,26 @@ def test_foc_v3_builders_validation_and_parser():
     assert foc.obs_locked is True
     assert parse_foc("FOC,9876,5,1,180500,2510,-12,845,850,45,1980,1*00\n") is None
     assert parse_foc(wrap_frame("FOC,1,2,3")) is None
+
+    # v3.6 Multi-turn MT6701 Position Control builders & PosInfoFrame parser
+    assert FOC_STATE_CLOSED_POS == 10
+    assert verify_frame(build_foc_pos(90000)) == "FOC_POS,90000"
+    assert verify_frame(build_foc_pos(-1080000)) == "FOC_POS,-1080000"
+    assert verify_frame(build_foc_pos_zero()) == "FOC_POS_ZERO"
+    assert verify_frame(build_foc_pos_cfg(10000, 45000, 150, 1500)) == "FOC_POS_CFG,10000,45000,150,1500"
+    assert verify_frame(build_foc_pos_info()) == "FOC_POS_INFO"
+    with pytest.raises(ValueError):
+        build_foc_pos(360_000_001)
+    with pytest.raises(ValueError):
+        build_foc_pos_cfg(60000, 45000, 150, 1500)
+    with pytest.raises(ValueError):
+        build_foc_pos_cfg(10000, 45000, 150, 50)  # max_rpm < 100
+
+    pinfo = parse_pos_info(wrap_frame("OK,POS_INFO,89950,90000,50,10000,45000,150,1500"))
+    assert isinstance(pinfo, PosInfoFrame)
+    assert abs(pinfo.pos_deg - 89.95) < 1e-6
+    assert abs(pinfo.target_deg - 90.0) < 1e-6
+    assert abs(pinfo.err_deg - 0.05) < 1e-6
+    assert pinfo.kp_mrpm_deg == 10000 and pinfo.ki_mrpm_degs == 45000
+    assert pinfo.kd_milli == 150 and pinfo.max_rpm == 1500
+    assert parse_pos_info("OK,POS_INFO,0,0,0,0,0,0,1500*00\n") is None

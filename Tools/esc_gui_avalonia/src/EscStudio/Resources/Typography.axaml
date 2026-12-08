@@ -1,0 +1,13 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System">
+  <FontFamily x:Key="FontSans">Segoe UI, Inter, Noto Sans, Arial, sans-serif</FontFamily>
+  <FontFamily x:Key="FontMono">Cascadia Code, Consolas, Liberation Mono, monospace</FontFamily>
+
+  <sys:Double x:Key="FontSizeXs">11</sys:Double>
+  <sys:Double x:Key="FontSizeSm">12</sys:Double>
+  <sys:Double x:Key="FontSizeBase">13</sys:Double>
+  <sys:Double x:Key="FontSizeMd">14</sys:Double>
+  <sys:Double x:Key="FontSizeLg">16</sys:Double>
+  <sys:Double x:Key="FontSizeXl">20</sys:Double>
+</ResourceDictionary>

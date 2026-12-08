@@ -1,0 +1,118 @@
+{
+  "firmware_version": "3.5.0-foc-f401",
+  "evidence_type": "C99 SIL calibrated on 2026-12-07 COM23 A2212 hardware parameters (pending live COM bench confirmation)",
+  "plant_params": {
+    "rs_ohm": 0.115,
+    "ls_uh": 14.0,
+    "psi_f_uwb": 895.1,
+    "deadtime_pm": 20.0,
+    "v_bus_v": 12.009,
+    "ina240_noise_ma": "32..35",
+    "adc_12bit_lsb_ma": 20.15,
+    "pwm_lag_ticks": 1
+  },
+  "tc1_thd_ab_3000rpm": {
+    "v34_base": {
+      "f1_hz": 343.8,
+      "a1_a": 1.671,
+      "h5_pct": 13.57,
+      "h7_pct": 5.89,
+      "thd57_pct": 14.79,
+      "thd_5_13_pct": 14.86
+    },
+    "v35_dt12": {
+      "f1_hz": 343.8,
+      "a1_a": 1.669,
+      "h5_pct": 8.9,
+      "h7_pct": 5.51,
+      "thd57_pct": 10.47,
+      "thd_5_13_pct": 10.66
+    },
+    "v35_full": {
+      "f1_hz": 343.8,
+      "a1_a": 1.672,
+      "h5_pct": 2.81,
+      "h7_pct": 1.84,
+      "thd57_pct": 3.36,
+      "thd_5_13_pct": 5.52
+    }
+  },
+  "tc2_noload_coherent_avg_2000rpm": {
+    "avg_1x": {
+      "iu_noise_rms_ma": 37.0,
+      "iu_sig_rms_ma": 358.5,
+      "snr_db": 19.7
+    },
+    "avg_4x": {
+      "iu_noise_rms_ma": 18.7,
+      "iu_sig_rms_ma": 346.2,
+      "snr_db": 25.3
+    },
+    "avg_8x": {
+      "iu_noise_rms_ma": 12.8,
+      "iu_sig_rms_ma": 346.9,
+      "snr_db": 28.7
+    },
+    "snr_gain_8x_db": 9.0
+  },
+  "tc3_hw_trigger_vs_usb_stall": {
+    "sim_usb_stall_dip_rpm": 85.0,
+    "v35_clean_rpm_span": 6.4
+  },
+  "tc4_full_envelope_stability": [
+    {
+      "case": "Hybrid_Low_600_CW",
+      "target_rpm": 600.0,
+      "dir": "CW",
+      "meas_rpm": 608.5,
+      "iq_a": 0.72,
+      "id_rms_a": 0.15,
+      "fault": 0
+    },
+    {
+      "case": "Hybrid_Blend_1800_CW",
+      "target_rpm": 1800.0,
+      "dir": "CW",
+      "meas_rpm": 1798.9,
+      "iq_a": 0.89,
+      "id_rms_a": 0.065,
+      "fault": 0
+    },
+    {
+      "case": "Hybrid_Mid_3500_CW",
+      "target_rpm": 3500.0,
+      "dir": "CW",
+      "meas_rpm": 3501.6,
+      "iq_a": 1.139,
+      "id_rms_a": 0.077,
+      "fault": 0
+    },
+    {
+      "case": "Hybrid_Mid_3500_CCW",
+      "target_rpm": 3500.0,
+      "dir": "CCW",
+      "meas_rpm": -3497.4,
+      "iq_a": -1.137,
+      "id_rms_a": 0.077,
+      "fault": 0
+    },
+    {
+      "case": "Overmod_104_FW0",
+      "target_rpm": 12000.0,
+      "dir": "CW",
+      "meas_rpm": 9850.4,
+      "iq_a": 2.472,
+      "id_rms_a": 1.129,
+      "fault": 0
+    },
+    {
+      "case": "Overmod_104_FW25",
+      "target_rpm": 12000.0,
+      "dir": "CW",
+      "meas_rpm": 10261.9,
+      "iq_a": 3.83,
+      "id_rms_a": 3.373,
+      "fault": 0
+    }
+  ]
+}

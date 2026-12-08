@@ -58,14 +58,17 @@ void esc_foc_smo_update(esc_foc_smo_t *smo, float v_alpha, float v_beta,
     if (smo == NULL || dt_s <= 0.0f || dt_s > 0.01f) {
         return;
     }
-    if (!isfinite(v_alpha) || !isfinite(v_beta) || !isfinite(i_alpha) || !isfinite(i_beta)) {
+    if (!isfinite(v_alpha + v_beta + i_alpha + i_beta)) {
         return;
     }
 
     /* 1. Continuous-boundary sliding law scaled to Ls/dt so discrete eigenvalue is fixed at 1 - 0.60 = +0.40
      *    across all inductance values (5 uH..50 mH) with zero chattering and exact unity DC BEMF gain! */
-    float k_lin   = (SMO_DISCRETE_GAIN * smo->ls_h) / dt_s;
-    float w_est_abs = fmaxf(fabsf(smo->pll.omega_e_rads), fabsf(smo->bemf_omega_lpf));
+    float inv_dt    = 1.0f / dt_s;
+    float k_lin     = (SMO_DISCRETE_GAIN * smo->ls_h) * inv_dt;
+    float w_a       = fabsf(smo->pll.omega_e_rads);
+    float w_b       = fabsf(smo->bemf_omega_lpf);
+    float w_est_abs = (w_a > w_b) ? w_a : w_b;
     float k_slide   = 2.0f * w_est_abs * smo->flux_wb + 8.0f;
     if (k_slide > 24.0f) {
         k_slide = 24.0f;
@@ -90,48 +93,58 @@ void esc_foc_smo_update(esc_foc_smo_t *smo, float v_alpha, float v_beta,
     } else if (wc > 8000.0f) {
         wc = 8000.0f;
     }
-    float alpha_lpf = (wc * dt_s) / (1.0f + wc * dt_s);
+    float wc_dt     = wc * dt_s;
+    float alpha_lpf = wc_dt / (1.0f + wc_dt);
     smo->e_hat_alpha += alpha_lpf * (z_a - smo->e_hat_alpha);
     smo->e_hat_beta  += alpha_lpf * (z_b - smo->e_hat_beta);
 
-    float e_mag     = sqrtf(smo->e_hat_alpha * smo->e_hat_alpha + smo->e_hat_beta * smo->e_hat_beta);
+    float e2        = smo->e_hat_alpha * smo->e_hat_alpha + smo->e_hat_beta * smo->e_hat_beta;
     float e_min_thr = 0.25f * SMO_MIN_LOCK_OMEGA * smo->flux_wb;
 
-    if (e_mag > e_min_thr) {
-        float th_bemf = esc_foc_wrap_2pi(atan2f(smo->e_hat_beta, smo->e_hat_alpha));
-        if (smo->bemf_angle_init) {
-            float dth = esc_foc_wrap_pi(th_bemf - smo->bemf_prev_rad);
-            float w_inst = esc_foc_clampf(dth / dt_s, -15000.0f, 15000.0f);
-            smo->bemf_omega_lpf += 0.04f * (w_inst - smo->bemf_omega_lpf);
-        } else {
-            smo->bemf_angle_init = true;
-        }
-        smo->bemf_prev_rad = th_bemf;
-
+    if (e2 > e_min_thr * e_min_thr) {
         /* 4. Exact discrete-time phase-lag & gain compensation for:
          *    H_sm(z)  = g * z^-1 / (1 - (1 - g) * z^-1)
          *    H_lpf(z) = a        / (1 - (1 - a) * z^-1)
-         *    evaluated at z = exp(j * w * dt) — eliminates high-eRPM bilinear/continuous approx error! */
+         *    Using exact complex algebra: e_comp = e_hat * z_sm * z_lpf ->
+         *      arg(e_comp) = th_bemf + lag_sm + lag_lpf  (1 fast_atan2f instead of 3!)
+         *      |e_comp|    = |e_hat| * |z_sm| * |z_lpf|  (1 vsqrt.f32 instead of 3!)
+         *    and order-5/6 Taylor for small |w_dt| <= 1.2 rad (0 sincos calls!) */
         float w_sign_src = (fabsf(smo->pll.omega_e_rads) > 200.0f)
                                ? smo->pll.omega_e_rads
                                : smo->bemf_omega_lpf;
         float w_dt = esc_foc_clampf(w_sign_src * dt_s, -1.2f, 1.2f);
-        float sw = 0.0f, cw = 1.0f;
-        esc_foc_sincos(w_dt, &sw, &cw);
+        float wd2  = w_dt * w_dt;
+        float sw   = w_dt * (1.0f + wd2 * (-0.16666667f + wd2 * 0.008333333f));
+        float cw   = 1.0f + wd2 * (-0.5f + wd2 * (0.041666667f - wd2 * 0.001388889f));
 
         float p_sm     = 1.0f - SMO_DISCRETE_GAIN;
         float re_sm    = 1.0f - p_sm * cw;
         float im_sm    = p_sm * sw;
-        /* 0.5*w*dt (v_applied[k-1] midpoint) + 1.0*w*dt (z^-1 in H_sm) + pole phase */
-        float lag_sm   = 1.5f * w_dt + atan2f(im_sm, re_sm);
 
         float p_lpf    = 1.0f - alpha_lpf;
         float re_lpf   = 1.0f - p_lpf * cw;
         float im_lpf   = p_lpf * sw;
-        float lag_lpf  = atan2f(im_lpf, re_lpf);
 
+        float re_tot   = re_sm * re_lpf - im_sm * im_lpf;
+        float im_tot   = re_sm * im_lpf + im_sm * re_lpf;
+
+        /* Single complex multiply combines BEMF angle + SM lag + LPF lag AND reconstructs true norm! */
+        float ec_a     = smo->e_hat_alpha * re_tot - smo->e_hat_beta * im_tot;
+        float ec_b     = smo->e_hat_alpha * im_tot + smo->e_hat_beta * re_tot;
+        float th_comp  = esc_foc_wrap_2pi(esc_foc_fast_atan2f(ec_b, ec_a));
+
+        if (smo->bemf_angle_init) {
+            float dth    = esc_foc_wrap_pi(th_comp - smo->bemf_prev_rad);
+            float w_inst = esc_foc_clampf(dth * inv_dt, -15000.0f, 15000.0f);
+            smo->bemf_omega_lpf += 0.04f * (w_inst - smo->bemf_omega_lpf);
+        } else {
+            smo->bemf_angle_init = true;
+        }
+        smo->bemf_prev_rad = th_comp;
+
+        /* 0.5*w*dt (v_applied[k-1] midpoint) + 1.0*w*dt (z^-1 in H_sm) + quadrature BEMF shift */
         float shift      = (w_sign_src >= 0.0f) ? -ESC_FOC_HALF_PI : ESC_FOC_HALF_PI;
-        float theta_flux = esc_foc_wrap_2pi(th_bemf + lag_sm + lag_lpf + shift);
+        float theta_flux = esc_foc_wrap_2pi(th_comp + 1.5f * w_dt + shift);
 
         /* Assist cold-start PLL pull-in when starting unlocked far from actual speed (e.g. 8500 RPM) */
         if (!smo->locked && fabsf(smo->bemf_omega_lpf - smo->pll.omega_e_rads) > 1200.0f) {
@@ -139,13 +152,12 @@ void esc_foc_smo_update(esc_foc_smo_t *smo, float v_alpha, float v_beta,
         }
         esc_foc_pll_update(&smo->pll, theta_flux, dt_s);
 
-        /* Exact discrete-time magnitude reconstruction for lock ratio */
-        float gain_sm  = SMO_DISCRETE_GAIN / sqrtf(re_sm * re_sm + im_sm * im_sm);
-        float gain_lpf = alpha_lpf / sqrtf(re_lpf * re_lpf + im_lpf * im_lpf);
-        float e_true   = e_mag / (gain_sm * gain_lpf);
-        float e_exp    = fabsf(smo->pll.omega_e_rads) * smo->flux_wb;
+        /* Exact discrete-time magnitude reconstruction: |e_comp| = |e_hat| * |z_sm| * |z_lpf| */
+        float e_exp = fabsf(smo->pll.omega_e_rads) * smo->flux_wb;
         if (e_exp > 0.05f) {
-            float ratio = esc_foc_clampf(e_true / e_exp, 0.0f, 4.0f);
+            float ec_mag = sqrtf(ec_a * ec_a + ec_b * ec_b);
+            float denom  = (SMO_DISCRETE_GAIN * alpha_lpf) * e_exp;
+            float ratio  = esc_foc_clampf(ec_mag / denom, 0.0f, 4.0f);
             smo->bemf_ratio += 0.05f * (ratio - smo->bemf_ratio);
         }
     } else {

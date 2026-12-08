@@ -12,26 +12,45 @@ from esc_gui.protocol import (
     ESC_MODE_SENSORLESS,
     ESC_MODE_STATIC,
     ESC_MODE_STEP6,
+    FOC_SENSOR_HYBRID,
     FOC_SENSOR_MT6701,
     FOC_SENSOR_OBSERVER,
     FOC_SENSOR_SMO,
     FOC_STATE_CLOSED_IQ,
+    FOC_STATE_CLOSED_POS,
     FOC_STATE_CLOSED_RPM,
     FOC_STATE_OPEN_VQ,
+    SCOPE_LEN,
+    SCOPE_TRIG_THETA0,
     SL_STATE_CLOSED,
     build_cal_zero,
     build_clear,
     build_enc_info,
     build_foc_adv,
     build_foc_align,
+    build_foc_cap,
+    build_foc_cap_dump,
+    build_foc_cap_get,
+    build_foc_cap_stat,
     build_foc_cfg,
     build_foc_get_id,
     build_foc_ident,
     build_foc_ident_flux,
     build_foc_iq,
+    build_foc_load,
+    build_foc_nvm_reset,
     build_foc_open,
+    build_foc_perf,
     build_foc_pi,
+    build_foc_pos,
+    build_foc_pos_cfg,
+    build_foc_pos_info,
+    build_foc_pos_zero,
     build_foc_rpm,
+    build_foc_save,
+    build_foc_v4,
+    build_foc_v5,
+    build_info,
     build_limit,
     build_pair,
     build_phase,
@@ -46,7 +65,9 @@ from esc_gui.protocol import (
     evaluate_hi_phase_check,
     evaluate_idle_sensors,
     parse_foc,
+    parse_pos_info,
     parse_response,
+    parse_scope_sample,
     parse_sensorless,
     parse_telemetry,
     wrap_frame,
@@ -163,6 +184,82 @@ def test_simulator_safety_faults_shoot_through_watchdog_ocp():
     sim.handle_command(build_stop())
     assert parse_telemetry(sim.format_telemetry()).mode == ESC_MODE_IDLE
 
+    # 7. FOC v3.4 + v3.5 + v3.6 features: Hybrid (sensor=4), FOC_V4, FOC_V5, FOC_PERF, Coherent Scope, NVM, Position
+    ok_in, tag_in, ex_in = parse_response(sim.handle_command(build_info()))
+    assert ok_in and tag_in == "INFO" and "3.9.0-foc-sensorless-sim" in ex_in[0]
+    assert parse_response(sim.handle_command(build_foc_v4(20, 45, 1020)))[0]
+    assert parse_response(sim.handle_command(build_foc_v5(14, 850, True)))[0]
+    assert sim.foc_par["dob_bw_hz"] == 20 and sim.foc_par["mod_max_pm"] == 1020
+    assert sim.foc_par["deadtime_pm"] == 14 and sim.foc_par["h6_kr_mohm"] == 850
+
+    ok_pf, tag_pf, ex_pf = parse_response(sim.handle_command(build_foc_perf(False)))
+    assert ok_pf and tag_pf == "FOC_PERF" and len(ex_pf) == 4 and int(ex_pf[2]) == 0
+    ok_pr, tag_pr, ex_pr = parse_response(sim.handle_command(build_foc_perf(True)))
+    assert ok_pr and tag_pr == "FOC_PERF" and ex_pr[2] == "0" and ex_pr[3] == "16000"
+
+    # NVM save/load works in IDLE (persists v3.5 params too!), rejected while active
+    ok_sv, tag_sv, ex_sv = parse_response(sim.handle_command(build_foc_save()))
+    assert ok_sv and tag_sv == "FOC_SAVE" and ex_sv == ["1", "0"]
+    assert parse_response(sim.handle_command(build_foc_v4(0, 45, 900)))[0]
+    assert parse_response(sim.handle_command(build_foc_v5(0, 0, False)))[0]
+    ok_ld, tag_ld, ex_ld = parse_response(sim.handle_command(build_foc_load()))
+    assert ok_ld and tag_ld == "FOC_LOAD" and sim.foc_par["dob_bw_hz"] == 20 and sim.foc_par["mod_max_pm"] == 1020
+    assert sim.foc_par["deadtime_pm"] == 14 and sim.foc_par["h6_kr_mohm"] == 850
+
+    # Start Hybrid sensor=4 and verify NVM rejected while spinning + 16 kHz Coherent 4x Scope capture & dump
+    assert parse_response(sim.handle_command(build_foc_rpm(3000, 0, FOC_SENSOR_HYBRID)))[0]
+    assert parse_response(sim.handle_command(build_foc_save())) == (False, "NVM_BUSY", [])
+    for _ in range(35):
+        sim.handle_command(build_ping())
+        sim.step(50)
+    foc_hyb = parse_foc(sim.format_foc())
+    assert foc_hyb is not None and foc_hyb.state == FOC_STATE_CLOSED_RPM
+    assert foc_hyb.sensor_mode == FOC_SENSOR_HYBRID and foc_hyb.obs_locked is True
+
+    assert parse_response(sim.handle_command(build_foc_cap(1, SCOPE_TRIG_THETA0, 4)))[0]
+    ok_st, tag_st, ex_st = parse_response(sim.handle_command(build_foc_cap_stat()))
+    assert ok_st and tag_st == "CAP_STAT" and ex_st == ["3", str(SCOPE_LEN), "1", "16000", "4"]
+    s0 = parse_scope_sample(sim.handle_command(build_foc_cap_get(0)))
+    assert s0 is not None and s0.idx == 0 and s0.vbus_mv >= 11500
+    ok_dp, tag_dp, ex_dp = parse_response(sim.handle_command(build_foc_cap_dump()))
+    assert ok_dp and tag_dp == "CAP_DUMP" and ex_dp == [str(SCOPE_LEN)]
+    queued = sim.drain_pending_lines()
+    assert len(queued) == SCOPE_LEN + 1
+    assert parse_scope_sample(queued[0]) is not None
+    assert parse_response(queued[-1])[:2] == (True, "CAP_DONE")
+
+    sim.handle_command(build_stop())
+    assert parse_response(sim.handle_command(build_foc_nvm_reset()))[:2] == (True, "FOC_NVM_RESET")
+    assert parse_response(sim.handle_command(build_foc_load())) == (False, "NVM_EMPTY", [])
+
+    # 8. FOC v3.6 Sensored Multi-Turn Position Control (MT6701)
+    # Must reject FOC_POS before FOC_ALIGN (after NVM reset cleared enc_cal)
+    assert parse_response(sim.handle_command(build_foc_pos(90000))) == (False, "FOC_POS_REJECT", [])
+    assert parse_response(sim.handle_command(build_foc_align()))[0]
+    for _ in range(12):
+        sim.handle_command(build_ping())
+        sim.step(50)
+    assert parse_response(sim.handle_command(build_foc_pos_cfg(9500, 42000, 180, 1800)))[:2] == (True, "FOC_POS_CFG")
+    assert parse_response(sim.handle_command(build_foc_pos_zero()))[:2] == (True, "FOC_POS_ZERO")
+    assert parse_response(sim.handle_command(build_foc_pos(360000)))[:2] == (True, "FOC_POS")
+    for _ in range(30):
+        sim.handle_command(build_ping())
+        sim.step(50)
+    foc_pos = parse_foc(sim.format_foc())
+    assert foc_pos is not None and foc_pos.state == FOC_STATE_CLOSED_POS
+    assert foc_pos.sensor_mode == FOC_SENSOR_MT6701
+    pinfo = parse_pos_info(sim.handle_command(build_foc_pos_info()))
+    assert pinfo is not None and abs(pinfo.pos_deg - 360.0) < 2.0
+    assert pinfo.kp_mrpm_deg == 9500 and pinfo.max_rpm == 1800
+
+    # Bumpless Zero Home while active in CLOSED_POS + ultra-low 30 RPM MT6701 transition
+    assert parse_response(sim.handle_command(build_foc_pos_zero()))[:2] == (True, "FOC_POS_ZERO")
+    pinfo_z = parse_pos_info(sim.handle_command(build_foc_pos_info()))
+    assert pinfo_z is not None and abs(pinfo_z.pos_deg) < 0.1 and abs(pinfo_z.target_deg) < 0.1
+    assert parse_response(sim.handle_command(build_foc_rpm(30, 0, FOC_SENSOR_MT6701)))[:2] == (True, "FOC_RPM")
+    sim.handle_command(build_stop())
+    assert parse_telemetry(sim.format_telemetry()).mode == ESC_MODE_IDLE
+
 
 def test_simulator_sensorless_a2212_align_ramp_closed_and_pi():
     sim = EscBoardSimulator(v_bus_v=12.0, load=LoadPreset.A2212_MOTOR, noise_lsb=0.0)
@@ -267,5 +364,81 @@ def test_simulator_foc_v3_ident_align_open_and_closed_rpm():
     assert foc_smo is not None and foc_smo.state == FOC_STATE_CLOSED_RPM
     assert foc_smo.sensor_mode == FOC_SENSOR_SMO and foc_smo.obs_locked is True
 
+    sim.handle_command(build_stop())
+    assert parse_telemetry(sim.format_telemetry()).mode == ESC_MODE_IDLE
+
+    # 7. FOC v3.4 + v3.5 + v3.6 features: Hybrid (sensor=4), FOC_V4, FOC_V5, FOC_PERF, Coherent Scope, NVM, Position
+    ok_in, tag_in, ex_in = parse_response(sim.handle_command(build_info()))
+    assert ok_in and tag_in == "INFO" and "3.9.0-foc-sensorless-sim" in ex_in[0]
+    assert parse_response(sim.handle_command(build_foc_v4(20, 45, 1020)))[0]
+    assert parse_response(sim.handle_command(build_foc_v5(14, 850, True)))[0]
+    assert sim.foc_par["dob_bw_hz"] == 20 and sim.foc_par["mod_max_pm"] == 1020
+    assert sim.foc_par["deadtime_pm"] == 14 and sim.foc_par["h6_kr_mohm"] == 850
+
+    ok_pf, tag_pf, ex_pf = parse_response(sim.handle_command(build_foc_perf(False)))
+    assert ok_pf and tag_pf == "FOC_PERF" and len(ex_pf) == 4 and int(ex_pf[2]) == 0
+    ok_pr, tag_pr, ex_pr = parse_response(sim.handle_command(build_foc_perf(True)))
+    assert ok_pr and tag_pr == "FOC_PERF" and ex_pr[2] == "0" and ex_pr[3] == "16000"
+
+    # NVM save/load works in IDLE (persists v3.5 params too!), rejected while active
+    ok_sv, tag_sv, ex_sv = parse_response(sim.handle_command(build_foc_save()))
+    assert ok_sv and tag_sv == "FOC_SAVE" and ex_sv == ["1", "0"]
+    assert parse_response(sim.handle_command(build_foc_v4(0, 45, 900)))[0]
+    assert parse_response(sim.handle_command(build_foc_v5(0, 0, False)))[0]
+    ok_ld, tag_ld, ex_ld = parse_response(sim.handle_command(build_foc_load()))
+    assert ok_ld and tag_ld == "FOC_LOAD" and sim.foc_par["dob_bw_hz"] == 20 and sim.foc_par["mod_max_pm"] == 1020
+    assert sim.foc_par["deadtime_pm"] == 14 and sim.foc_par["h6_kr_mohm"] == 850
+
+    # Start Hybrid sensor=4 and verify NVM rejected while spinning + 16 kHz Coherent 4x Scope capture & dump
+    assert parse_response(sim.handle_command(build_foc_rpm(3000, 0, FOC_SENSOR_HYBRID)))[0]
+    assert parse_response(sim.handle_command(build_foc_save())) == (False, "NVM_BUSY", [])
+    for _ in range(35):
+        sim.handle_command(build_ping())
+        sim.step(50)
+    foc_hyb = parse_foc(sim.format_foc())
+    assert foc_hyb is not None and foc_hyb.state == FOC_STATE_CLOSED_RPM
+    assert foc_hyb.sensor_mode == FOC_SENSOR_HYBRID and foc_hyb.obs_locked is True
+
+    assert parse_response(sim.handle_command(build_foc_cap(1, SCOPE_TRIG_THETA0, 4)))[0]
+    ok_st, tag_st, ex_st = parse_response(sim.handle_command(build_foc_cap_stat()))
+    assert ok_st and tag_st == "CAP_STAT" and ex_st == ["3", str(SCOPE_LEN), "1", "16000", "4"]
+    s0 = parse_scope_sample(sim.handle_command(build_foc_cap_get(0)))
+    assert s0 is not None and s0.idx == 0 and s0.vbus_mv >= 11500
+    ok_dp, tag_dp, ex_dp = parse_response(sim.handle_command(build_foc_cap_dump()))
+    assert ok_dp and tag_dp == "CAP_DUMP" and ex_dp == [str(SCOPE_LEN)]
+    queued = sim.drain_pending_lines()
+    assert len(queued) == SCOPE_LEN + 1
+    assert parse_scope_sample(queued[0]) is not None
+    assert parse_response(queued[-1])[:2] == (True, "CAP_DONE")
+
+    sim.handle_command(build_stop())
+    assert parse_response(sim.handle_command(build_foc_nvm_reset()))[:2] == (True, "FOC_NVM_RESET")
+    assert parse_response(sim.handle_command(build_foc_load())) == (False, "NVM_EMPTY", [])
+
+    # 8. FOC v3.6 Sensored Multi-Turn Position Control (MT6701)
+    # Must reject FOC_POS before FOC_ALIGN (after NVM reset cleared enc_cal)
+    assert parse_response(sim.handle_command(build_foc_pos(90000))) == (False, "FOC_POS_REJECT", [])
+    assert parse_response(sim.handle_command(build_foc_align()))[0]
+    for _ in range(12):
+        sim.handle_command(build_ping())
+        sim.step(50)
+    assert parse_response(sim.handle_command(build_foc_pos_cfg(9500, 42000, 180, 1800)))[:2] == (True, "FOC_POS_CFG")
+    assert parse_response(sim.handle_command(build_foc_pos_zero()))[:2] == (True, "FOC_POS_ZERO")
+    assert parse_response(sim.handle_command(build_foc_pos(360000)))[:2] == (True, "FOC_POS")
+    for _ in range(30):
+        sim.handle_command(build_ping())
+        sim.step(50)
+    foc_pos = parse_foc(sim.format_foc())
+    assert foc_pos is not None and foc_pos.state == FOC_STATE_CLOSED_POS
+    assert foc_pos.sensor_mode == FOC_SENSOR_MT6701
+    pinfo = parse_pos_info(sim.handle_command(build_foc_pos_info()))
+    assert pinfo is not None and abs(pinfo.pos_deg - 360.0) < 2.0
+    assert pinfo.kp_mrpm_deg == 9500 and pinfo.max_rpm == 1800
+
+    # Bumpless Zero Home while active in CLOSED_POS + ultra-low 30 RPM MT6701 transition
+    assert parse_response(sim.handle_command(build_foc_pos_zero()))[:2] == (True, "FOC_POS_ZERO")
+    pinfo_z = parse_pos_info(sim.handle_command(build_foc_pos_info()))
+    assert pinfo_z is not None and abs(pinfo_z.pos_deg) < 0.1 and abs(pinfo_z.target_deg) < 0.1
+    assert parse_response(sim.handle_command(build_foc_rpm(30, 0, FOC_SENSOR_MT6701)))[:2] == (True, "FOC_RPM")
     sim.handle_command(build_stop())
     assert parse_telemetry(sim.format_telemetry()).mode == ESC_MODE_IDLE

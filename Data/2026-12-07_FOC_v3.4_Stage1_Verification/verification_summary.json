@@ -1,0 +1,207 @@
+{
+  "firmware_version": "3.4.0-foc-f401",
+  "stage": "Stage 1 (Production C99 Firmware + Real-Data-Calibrated Verification)",
+  "calibration_source": "2026-12-07 COM23 Live Hardware Verification (Rs=115 mOhm, Ls=14 uH, psi_f=895.1 uWb, DT=20 pm, Vbus=12.009 V, 30 mA INA240 noise)",
+  "tc1_scope_fft": {
+    "tc1a_samples": 512,
+    "tc1a_theta0_deg": 6.53,
+    "tc1a_fft": {
+      "f1_hz": 343.75,
+      "f1_amp_a": 1.737,
+      "thd_pct": 12.21,
+      "h5_pct": 11.09,
+      "h7_pct": 4.79,
+      "harmonics_pct": {
+        "2": 0.55,
+        "3": 0.39,
+        "4": 0.59,
+        "5": 11.09,
+        "6": 0.3,
+        "7": 4.79,
+        "8": 0.39,
+        "9": 0.52,
+        "10": 0.38,
+        "11": 1.06,
+        "12": 0.3,
+        "13": 0.62
+      },
+      "ideal_6step_thd_pct": 31.08
+    },
+    "tc1b_samples": 512,
+    "tc1b_rpm_start": 3003.0,
+    "tc1b_rpm_end": 3283.0,
+    "tc1b_iq_peak_a": 2.33,
+    "plot": "D:\\HK261\\DTCSUD\\BTL_02\\Data\\2026-12-07_FOC_v3.4_Stage1_Verification\\plots\\01_scope_16khz_waveforms_and_fft_thd.png"
+  },
+  "tc2_tc3_nvm_dob": {
+    "tc2_nvm_checks": [
+      {
+        "check": "empty_flash_detect",
+        "result": "1",
+        "detail": "returns -2 on 0xFF sector"
+      },
+      {
+        "check": "com23_cal_roundtrip",
+        "result": "1",
+        "detail": "Rs=115mOhm Ls=14uH flux=895uWb cal=1636..1641"
+      },
+      {
+        "check": "power_loss_torn_write",
+        "result": "1",
+        "detail": "cut after 12 words safely falls back to seq=1"
+      },
+      {
+        "check": "wear_level_1030_saves",
+        "result": "1",
+        "detail": "erases=1 final_slot=5 seq=1030"
+      }
+    ],
+    "tc3_dob": {
+      "DOB_OFF": {
+        "base_rpm": 3486.1,
+        "droop_rpm": 573.7,
+        "unload_overshoot_rpm": 559.8,
+        "recover_50rpm_ms": 480.0,
+        "base_dob_iq_a": 0.0,
+        "steady_dob_iq_a": 0.0
+      },
+      "DOB_15Hz": {
+        "base_rpm": 3505.7,
+        "droop_rpm": 316.5,
+        "unload_overshoot_rpm": 310.9,
+        "recover_50rpm_ms": 55.0,
+        "base_dob_iq_a": 1.152,
+        "steady_dob_iq_a": 2.79
+      },
+      "DOB_30Hz": {
+        "base_rpm": 3505.6,
+        "droop_rpm": 274.5,
+        "unload_overshoot_rpm": 272.2,
+        "recover_50rpm_ms": 60.0,
+        "base_dob_iq_a": 1.155,
+        "steady_dob_iq_a": 2.789
+      }
+    },
+    "plot": "D:\\HK261\\DTCSUD\\BTL_02\\Data\\2026-12-07_FOC_v3.4_Stage1_Verification\\plots\\02_dob_load_step_and_nvm_audit.png"
+  },
+  "tc4_overmodulation": {
+    "tc4_sweep": [
+      {
+        "mod_max": "0.90",
+        "fw_max_a": "0.0",
+        "max_rpm": "9300.9",
+        "gain_pct": "0.00",
+        "id_a": "-0.795",
+        "iq_a": "2.048",
+        "p_elec_w": "17.89",
+        "fault": "0"
+      },
+      {
+        "mod_max": "0.96",
+        "fw_max_a": "0.0",
+        "max_rpm": "9669.8",
+        "gain_pct": "3.97",
+        "id_a": "-0.721",
+        "iq_a": "2.108",
+        "p_elec_w": "19.75",
+        "fault": "0"
+      },
+      {
+        "mod_max": "1.00",
+        "fw_max_a": "0.0",
+        "max_rpm": "9757.7",
+        "gain_pct": "4.91",
+        "id_a": "-0.648",
+        "iq_a": "2.080",
+        "p_elec_w": "20.33",
+        "fault": "0"
+      },
+      {
+        "mod_max": "1.04",
+        "fw_max_a": "0.0",
+        "max_rpm": "9856.4",
+        "gain_pct": "5.97",
+        "id_a": "-1.015",
+        "iq_a": "2.308",
+        "p_elec_w": "23.14",
+        "fault": "0"
+      },
+      {
+        "mod_max": "0.90",
+        "fw_max_a": "2.5",
+        "max_rpm": "9655.0",
+        "gain_pct": "3.81",
+        "id_a": "-2.810",
+        "iq_a": "3.173",
+        "p_elec_w": "27.80",
+        "fault": "0"
+      },
+      {
+        "mod_max": "0.96",
+        "fw_max_a": "2.5",
+        "max_rpm": "10043.8",
+        "gain_pct": "7.99",
+        "id_a": "-2.905",
+        "iq_a": "3.389",
+        "p_elec_w": "31.49",
+        "fault": "0"
+      },
+      {
+        "mod_max": "1.00",
+        "fw_max_a": "2.5",
+        "max_rpm": "10183.8",
+        "gain_pct": "9.49",
+        "id_a": "-3.081",
+        "iq_a": "3.538",
+        "p_elec_w": "34.32",
+        "fault": "0"
+      },
+      {
+        "mod_max": "1.04",
+        "fw_max_a": "2.5",
+        "max_rpm": "10268.3",
+        "gain_pct": "10.40",
+        "id_a": "-3.363",
+        "iq_a": "3.719",
+        "p_elec_w": "37.72",
+        "fault": "0"
+      }
+    ],
+    "tc4_ovm_scope_fft": {
+      "f1_hz": 1156.25,
+      "f1_amp_a": 2.455,
+      "thd_pct": 20.6,
+      "h5_pct": 20.5,
+      "h7_pct": 0.0,
+      "harmonics_pct": {
+        "2": 0.22,
+        "3": 2.05,
+        "4": 0.28,
+        "5": 20.5,
+        "6": 0.33
+      },
+      "ideal_6step_thd_pct": 31.08
+    },
+    "plot": "D:\\HK261\\DTCSUD\\BTL_02\\Data\\2026-12-07_FOC_v3.4_Stage1_Verification\\plots\\03_overmodulation_ceiling_and_thd.png"
+  },
+  "tc5_hybrid": {
+    "tc5_observers": {
+      "Ortega": {
+        "mae_rpm_post_start": 133.47,
+        "avg_phase_err_deg": 2.7,
+        "max_blend_phase_err_deg": 3.59
+      },
+      "SMO": {
+        "mae_rpm_post_start": 133.61,
+        "avg_phase_err_deg": 3.01,
+        "max_blend_phase_err_deg": 3.99
+      },
+      "Hybrid": {
+        "mae_rpm_post_start": 133.68,
+        "avg_phase_err_deg": 2.73,
+        "max_blend_phase_err_deg": 3.56
+      }
+    },
+    "plot": "D:\\HK261\\DTCSUD\\BTL_02\\Data\\2026-12-07_FOC_v3.4_Stage1_Verification\\plots\\04_hybrid_observer_blend_sweep.png"
+  }
+}

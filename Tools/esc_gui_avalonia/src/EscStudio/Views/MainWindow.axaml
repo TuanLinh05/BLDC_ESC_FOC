@@ -1,0 +1,354 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EscStudio.ViewModels"
+        xmlns:views="using:EscStudio.Views"
+        xmlns:ctrl="using:EscStudio.Controls"
+        x:Class="EscStudio.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="BLDC ESC Studio - Avalonia Realtime Demo (STM32F401)"
+        Width="1360"
+        Height="780"
+        MinWidth="1120"
+        MinHeight="660"
+        WindowDecorations="Full">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="0">
+    <!-- Row 0: Persistent Global Safety TopBar -->
+    <views:TopBarView x:Name="TopBar" Grid.Row="0"/>
+
+    <!-- Row 1: Left Control Rail + Right Workspace (zero root ScrollViewer) -->
+    <Grid Grid.Row="1"
+          ColumnDefinitions="Auto,*"
+          ColumnSpacing="12"
+          Margin="{StaticResource PaddingPage}">
+
+      <views:ControlRailView x:Name="ControlRail"
+                             Grid.Column="0"
+                             VerticalAlignment="Top"/>
+
+      <Grid Grid.Column="1"
+            RowDefinitions="Auto,*,Auto"
+            RowSpacing="8">
+
+        <!-- KPI Summary Strip -->
+        <views:KpiRowView x:Name="KpiRow" Grid.Row="0"/>
+
+        <!-- View Switcher + Top-Right Plot Controls -->
+        <Grid Grid.Row="1">
+          <TabControl x:Name="ViewTabs"
+                      Classes="workspaceTabs"
+                      SelectedIndex="{Binding SelectedTabIndex}">
+
+            <!-- Tab 1: 4 Separated Realtime 20 Hz Plots -->
+            <TabItem Header="Giám sát 20 Hz">
+              <Grid ColumnDefinitions="*,*"
+                    RowDefinitions="*,*"
+                    ColumnSpacing="10"
+                    RowSpacing="10"
+                    Margin="0,8,0,0">
+
+                <!-- Plot 1: Speed -->
+                <Border Grid.Row="0" Grid.Column="0" Classes="card" Padding="10,8">
+                  <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                      <TextBlock x:Name="SpeedPlotTitle" Grid.Column="0" Classes="h2" Text="Tốc độ động cơ (RPM)" VerticalAlignment="Center"/>
+                      <Border Grid.Column="1" Classes="pill">
+                        <TextBlock Text="{Binding SpeedBadge}"/>
+                      </Border>
+                    </Grid>
+                    <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding SpeedPlot}"/>
+                  </Grid>
+                </Border>
+
+                <!-- Plot 2: Total Bus Current -->
+                <Border Grid.Row="0" Grid.Column="1" Classes="card" Padding="10,8">
+                  <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Classes="h2" Text="Dòng điện nguồn I_Total (A)" VerticalAlignment="Center"/>
+                      <Border Grid.Column="1" Classes="pill">
+                        <TextBlock Text="{Binding ItotBadge}"/>
+                      </Border>
+                    </Grid>
+                    <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding ItotPlot}"/>
+                  </Grid>
+                </Border>
+
+                <!-- Plot 3: Bus Voltage -->
+                <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="10,8">
+                  <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Classes="h2" Text="Điện áp nguồn Bus V_bus (V)" VerticalAlignment="Center"/>
+                      <Border Grid.Column="1" Classes="pill">
+                        <TextBlock Text="{Binding VbusBadge}"/>
+                      </Border>
+                    </Grid>
+                    <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding VbusPlot}"/>
+                  </Grid>
+                </Border>
+
+                <!-- Plot 4: Control Effort (Iq / Duty %) -->
+                <Border Grid.Row="1" Grid.Column="1" Classes="card" Padding="10,8">
+                  <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                      <TextBlock x:Name="EffortPlotTitle" Grid.Column="0" Classes="h2" Text="{Binding EffortTitle}" VerticalAlignment="Center"/>
+                      <Border Grid.Column="1" Classes="pill">
+                        <TextBlock Text="{Binding EffortBadge}"/>
+                      </Border>
+                    </Grid>
+                    <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding EffortPlot}"/>
+                  </Grid>
+                </Border>
+              </Grid>
+            </TabItem>
+
+            <!-- Tab 2: 16 kHz 3-Phase Currents & FFT Spectrum -->
+            <TabItem Header="Sóng 3 pha &amp; FFT">
+              <Grid RowDefinitions="Auto,*" RowSpacing="10" Margin="0,8,0,0">
+                <Border Grid.Row="0" Classes="card" Padding="8,6">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                      <ComboBox x:Name="ScopeDecimCombo"
+                                ItemsSource="{Binding DecimChoices}"
+                                SelectedItem="{Binding SelectedDecim}"
+                                Width="86">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScopeDecimChoice">
+                            <TextBlock Text="{Binding Label}"/>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+
+                      <ComboBox x:Name="ScopeTrigCombo"
+                                ItemsSource="{Binding TrigChoices}"
+                                SelectedItem="{Binding SelectedTrig}"
+                                Width="94">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScopeTrigChoice">
+                            <TextBlock Text="{Binding Label}"/>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+
+                      <ComboBox x:Name="ScopeAvgCombo"
+                                ItemsSource="{Binding AvgChoices}"
+                                SelectedItem="{Binding SelectedAvg}"
+                                Width="80"
+                                ToolTip.Tip="Trung bình đồng pha THETA0 để tăng SNR khi chạy không tải">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScopeAvgChoice">
+                            <TextBlock Text="{Binding Label}"/>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+
+                      <Button x:Name="CaptureScopeButton"
+                              Classes="primary"
+                              Padding="10,5"
+                              Content="Chụp 16 kHz"
+                              Command="{Binding CaptureScopeCommand}"/>
+
+                      <Border x:Name="ScopeStatusBadge"
+                              Classes="pill"
+                              ctrl:StatusHelper.Tone="{Binding ScopeStatusTone}">
+                        <TextBlock Text="{Binding ScopeStatusText}"/>
+                      </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Border Classes="pill">
+                        <TextBlock x:Name="IsrPerfText" Text="{Binding IsrPerfText}"/>
+                      </Border>
+                      <TextBlock x:Name="ThdSummaryText"
+                                 Classes="mono"
+                                 FontSize="11"
+                                 Text="{Binding ThdSummaryText}"
+                                 VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <Grid Grid.Row="1"
+                      ColumnDefinitions="*,*"
+                      RowDefinitions="*,*"
+                      ColumnSpacing="10"
+                      RowSpacing="10">
+                  <Border Grid.Row="0" Grid.Column="0" Classes="card" Padding="10,8">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Classes="h2" Text="Dòng pha U - Iu (A)" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="pill">
+                          <TextBlock Text="{Binding IuPeakBadge}"/>
+                        </Border>
+                      </Grid>
+                      <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding IuPlot}"/>
+                    </Grid>
+                  </Border>
+
+                  <Border Grid.Row="0" Grid.Column="1" Classes="card" Padding="10,8">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Classes="h2" Text="Dòng pha V - Iv (A)" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="pill">
+                          <TextBlock Text="{Binding IvPeakBadge}"/>
+                        </Border>
+                      </Grid>
+                      <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding IvPlot}"/>
+                    </Grid>
+                  </Border>
+
+                  <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="10,8">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Classes="h2" Text="Dòng pha W - Iw (A)" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="pill">
+                          <TextBlock Text="{Binding IwPeakBadge}"/>
+                        </Border>
+                      </Grid>
+                      <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding IwPlot}"/>
+                    </Grid>
+                  </Border>
+
+                  <Border Grid.Row="1" Grid.Column="1" Classes="card" Padding="10,8">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Classes="h2" Text="Phổ FFT dòng pha Iu (0 - 4 kHz)" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="pill">
+                          <TextBlock Text="{Binding FftThdBadge}"/>
+                        </Border>
+                      </Grid>
+                      <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding FftPlot}"/>
+                    </Grid>
+                  </Border>
+                </Grid>
+              </Grid>
+            </TabItem>
+
+            <!-- Tab 3: Non-selectable Read-only Specification Cards -->
+            <TabItem Header="Thông số chi tiết">
+              <Grid ColumnDefinitions="*,*"
+                    ColumnSpacing="12"
+                    Margin="0,8,0,0"
+                    VerticalAlignment="Top">
+                <!-- Left Card: Live 20 Hz Operating Telemetry -->
+                <Border Grid.Column="0" Classes="card" Padding="14,12">
+                  <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Classes="h2" Text="Thông số vận hành"/>
+                      <Border Grid.Column="1" Classes="pill">
+                        <TextBlock Text="Cập nhật 20 Hz"/>
+                      </Border>
+                    </Grid>
+
+                    <Border Classes="specTableFrame">
+                      <StackPanel>
+                        <Border Classes="specTableHeader">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Classes="label" Text="Đại lượng đo"/>
+                            <TextBlock Grid.Column="1" Classes="label" Text="Giá trị hiện tại"/>
+                          </Grid>
+                        </Border>
+                        <ItemsControl x:Name="OperationalSpecList"
+                                      ItemsSource="{Binding TelemetryRows}"
+                                      Focusable="False"
+                                      IsHitTestVisible="False">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TelemetryRowItem">
+                              <Border Classes="specTableRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                  <TextBlock Grid.Column="0"
+                                             Text="{Binding MetricName}"
+                                             Foreground="{DynamicResource TextSecondaryBrush}"
+                                             VerticalAlignment="Center"/>
+                                  <TextBlock Grid.Column="1"
+                                             Classes="mono"
+                                             Text="{Binding MeasuredValue}"
+                                             HorizontalAlignment="Right"
+                                             VerticalAlignment="Center"/>
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+
+                <!-- Right Card: Identified Motor & Protection Parameters -->
+                <Border Grid.Column="1" Classes="card" Padding="14,12">
+                  <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Classes="h2" Text="Thông số nhận dạng &amp; Bảo vệ"/>
+                      <Border Grid.Column="1" Classes="pill">
+                        <TextBlock Text="Auto Calib / A2212"/>
+                      </Border>
+                    </Grid>
+
+                    <Border Classes="specTableFrame">
+                      <StackPanel>
+                        <Border Classes="specTableHeader">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Classes="label" Text="Thông số động cơ"/>
+                            <TextBlock Grid.Column="1" Classes="label" Text="Giá trị"/>
+                          </Grid>
+                        </Border>
+                        <ItemsControl x:Name="CalibrationSpecList"
+                                      ItemsSource="{Binding TelemetryRows}"
+                                      Focusable="False"
+                                      IsHitTestVisible="False">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TelemetryRowItem">
+                              <Border Classes="specTableRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                  <TextBlock Grid.Column="0"
+                                             Text="{Binding CalibParamName}"
+                                             Foreground="{DynamicResource TextSecondaryBrush}"
+                                             VerticalAlignment="Center"/>
+                                  <TextBlock Grid.Column="1"
+                                             Classes="mono"
+                                             Text="{Binding CalibValue}"
+                                             HorizontalAlignment="Right"
+                                             VerticalAlignment="Center"/>
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </TabItem>
+          </TabControl>
+
+          <!-- Top-right quick plot actions aligned with Segmented Tab Bar -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="8"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Top"
+                      Margin="0,1,0,0">
+            <Button x:Name="PausePlotsButton"
+                    Classes="segment"
+                    Classes.active="{Binding IsPlotsPaused}"
+                    MinHeight="34"
+                    Content="{Binding PauseButtonText}"
+                    Command="{Binding TogglePausePlotsCommand}"/>
+            <Button x:Name="ClearPlotsButton"
+                    MinHeight="34"
+                    Content="Xóa đồ thị"
+                    Command="{Binding ClearPlotsCommand}"/>
+          </StackPanel>
+        </Grid>
+
+        <!-- Bottom Feedback Bar -->
+        <Border x:Name="FeedbackStrip"
+                Grid.Row="2"
+                Classes="statusStrip"
+                ctrl:StatusHelper.Tone="{Binding FeedbackTone}">
+          <TextBlock Text="{Binding FeedbackText}"/>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

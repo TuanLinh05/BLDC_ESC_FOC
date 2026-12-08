@@ -33,6 +33,12 @@ typedef struct {
     uint8_t           ocp_total_cnt;
     uint8_t           ocp_phase_cnt;
 
+    /* v3.9 12V plug-in rising-edge polyphonic boot chime detector */
+    bool              boot_chime_en;
+    bool              vbus_plug_armed;
+    int8_t            boot_song_id;    /* -1=mute, 0=Startup, 1=Mario(default), 2=Nokia, 3=Imperial */
+    uint16_t          vbus_valid_ms;
+
     esc_foc_t         foc;
 } esc_safety_t;
 
@@ -58,6 +64,19 @@ int  esc_safety_cmd_foc_iq(esc_safety_t *sm, float iq_a, esc_foc_sensor_t sensor
                            const esc_meas_t *meas, uint32_t now_ms);
 int  esc_safety_cmd_foc_rpm(esc_safety_t *sm, float target_rpm, uint8_t dir,
                             esc_foc_sensor_t sensor, const esc_meas_t *meas, uint32_t now_ms);
+int  esc_safety_cmd_foc_pos(esc_safety_t *sm, float target_rad,
+                            const esc_meas_t *meas, uint32_t now_ms);
+int  esc_safety_cmd_foc_id_sq(esc_safety_t *sm, float amp_a, float freq_hz,
+                              const esc_meas_t *meas, uint32_t now_ms);
+int  esc_safety_cmd_foc_traj(esc_safety_t *sm, uint8_t type, float amp_rad,
+                             float param, float ff_gain, bool use_step6,
+                             const esc_meas_t *meas, uint32_t now_ms);
+int  esc_safety_cmd_foc_cal_cogging(esc_safety_t *sm, const esc_meas_t *meas, uint32_t now_ms);
+int  esc_safety_cmd_foc_pos_zero(esc_safety_t *sm, uint32_t now_ms);
+int  esc_safety_cmd_foc_home_set(esc_safety_t *sm, uint32_t now_ms);
+int  esc_safety_cmd_foc_chime(esc_safety_t *sm, uint8_t song_id, const esc_meas_t *meas, uint32_t now_ms);
+int  esc_safety_set_boot_song(esc_safety_t *sm, int8_t song_id);
+void esc_safety_enable_boot_chime(esc_safety_t *sm, bool enable, int8_t song_id);
 int  esc_safety_cmd_foc_ident(esc_safety_t *sm, const esc_meas_t *meas, uint32_t now_ms);
 int  esc_safety_cmd_foc_ident_flux(esc_safety_t *sm, const esc_meas_t *meas, uint32_t now_ms);
 int  esc_safety_cmd_foc_align(esc_safety_t *sm, const esc_meas_t *meas, uint32_t now_ms);

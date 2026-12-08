@@ -30,7 +30,9 @@ bool esc_nvm_record_valid(const esc_nvm_record_t *rec)
     if (rec == NULL) {
         return false;
     }
-    if (rec->magic != ESC_NVM_MAGIC || rec->version != ESC_NVM_VERSION || rec->seq == 0u) {
+    if (rec->magic != ESC_NVM_MAGIC ||
+        rec->version < 1u || rec->version > ESC_NVM_VERSION ||
+        rec->seq == 0u) {
         return false;
     }
     uint32_t expected = esc_nvm_crc32((const uint8_t *)rec, offsetof(esc_nvm_record_t, crc32));

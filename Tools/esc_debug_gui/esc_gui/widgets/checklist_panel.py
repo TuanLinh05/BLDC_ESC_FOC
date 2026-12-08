@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 from esc_gui.protocol import (
     FOC_SENSOR_MT6701,
     FOC_STATE_CLOSED_IQ,
+    FOC_STATE_CLOSED_POS,
     FOC_STATE_CLOSED_RPM,
     SL_STATE_CLOSED,
     FocFrame,
@@ -153,7 +154,7 @@ class ChecklistConsolePanel(QWidget):
             self.mark_done("s5_sl")
 
     def auto_evaluate_foc(self, foc: FocFrame) -> None:
-        if foc.state in (FOC_STATE_CLOSED_IQ, FOC_STATE_CLOSED_RPM) and (
+        if foc.state in (FOC_STATE_CLOSED_IQ, FOC_STATE_CLOSED_RPM, FOC_STATE_CLOSED_POS) and (
             foc.obs_locked or foc.sensor_mode == FOC_SENSOR_MT6701
         ):
             self.mark_done("s6_foc")

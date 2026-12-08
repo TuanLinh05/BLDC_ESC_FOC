@@ -13,6 +13,7 @@ from esc_gui.protocol import (
     build_stop,
     parse_foc,
     parse_response,
+    parse_scope_sample,
     parse_sensorless,
     parse_telemetry,
 )
@@ -54,7 +55,7 @@ class _SerialReaderThread(QThread):
                 port=self._port,
                 baudrate=self._baudrate,
                 timeout=0.02,
-                write_timeout=0.2,
+                write_timeout=3.5,  # Tolerate 1-2 s STM32F401 Sector-5 Flash erase stall
             )
             # Assert DTR so Zephyr usb_link_is_open() detects the connected GUI immediately
             ser.dtr = True
@@ -101,6 +102,7 @@ class EscTransport(QObject):
     telemetry_received = pyqtSignal(object)
     sensorless_received = pyqtSignal(object)
     foc_received = pyqtSignal(object)
+    scope_sample_received = pyqtSignal(object)
     response_received = pyqtSignal(bool, str, list)
     log_line = pyqtSignal(str, str)  # direction ("TX"|"RX"|"SYS"), message
 
@@ -205,6 +207,8 @@ class EscTransport(QObject):
                 # Quietly handle PING ack without spamming console
                 ok, tag, extra = parse_response(resp)
                 self.response_received.emit(ok, tag, extra)
+            for queued in self.mock_sim.drain_pending_lines():
+                self._emit_line(queued)
             return
 
         if self._thread is not None:
@@ -243,6 +247,11 @@ class EscTransport(QObject):
             foc = parse_foc(clean)
             if foc is not None:
                 self.foc_received.emit(foc)
+            return
+        if clean.startswith("CAP,") or clean.startswith("OK,CAP,"):
+            samp = parse_scope_sample(clean)
+            if samp is not None:
+                self.scope_sample_received.emit(samp)
             return
 
         ok, tag, extra = parse_response(clean)

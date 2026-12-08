@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EscStudio.ViewModels"
+             xmlns:core="using:EscStudio.Core"
+             xmlns:ctrl="using:EscStudio.Controls"
+             x:Class="EscStudio.Views.TopBarView"
+             x:DataType="vm:MainViewModel">
+  <Border Classes="topBar">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+      <!-- Left: Clean Typographic Brand + Connection Controls -->
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Classes="h1" Text="BLDC ESC Studio"/>
+          <TextBlock Classes="muted" Text="STM32F401 - 6-Step &amp; FOC"/>
+        </StackPanel>
+
+        <Border Width="1" Height="28" Background="{DynamicResource BorderBrush}" Margin="4,0"/>
+
+        <ComboBox x:Name="PortCombo"
+                  ItemsSource="{Binding Ports}"
+                  SelectedItem="{Binding SelectedPort}"
+                  IsEnabled="{Binding IsDisconnected}"
+                  MinWidth="170"
+                  MaxWidth="215"
+                  AutomationProperties.Name="Cổng kết nối ESC">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="core:PortEntry">
+              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <Button x:Name="RefreshPortsButton"
+                Content="Quét"
+                IsEnabled="{Binding IsDisconnected}"
+                Command="{Binding RefreshPortsCommand}"
+                ToolTip.Tip="Quét lại cổng USB-C COM"/>
+
+        <Button x:Name="ConnectButton"
+                Classes="primary"
+                Content="{Binding ConnectButtonText}"
+                Command="{Binding ToggleConnectCommand}"/>
+
+        <ComboBox x:Name="MockLoadCombo"
+                  IsVisible="{Binding IsMockConnected}"
+                  ItemsSource="{Binding LoadPresets}"
+                  SelectedItem="{Binding SelectedLoadPreset}"
+                  MinWidth="160"
+                  MaxWidth="215"
+                  AutomationProperties.Name="Tải giả lập">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="core:LoadPresetChoice">
+              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <StackPanel IsVisible="{Binding IsMockConnected}"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    VerticalAlignment="Center">
+          <NumericUpDown x:Name="MockVbusSpin"
+                         Value="{Binding MockVbusVolts}"
+                         Minimum="0"
+                         Maximum="17"
+                         Increment="0.5"
+                         FormatString="0.0"
+                         Width="124"
+                         AutomationProperties.Name="Điện áp nguồn giả lập"/>
+          <TextBlock Classes="muted" Text="V" VerticalAlignment="Center"/>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Middle Spacer -->
+      <Border Grid.Column="1"/>
+
+      <!-- Right: Safety Pill + Clear Fault + E-STOP -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Border x:Name="SafetyStatusBadge"
+                Classes="pill"
+                ctrl:StatusHelper.Tone="{Binding SafetyStatusTone}">
+          <TextBlock Text="{Binding SafetyStatusText}"/>
+        </Border>
+
+        <Button x:Name="ClearFaultButton"
+                Content="Xóa lỗi"
+                IsEnabled="{Binding CanClearFault}"
+                Command="{Binding ClearFaultCommand}"/>
+
+        <Button x:Name="EstopButton"
+                Classes="estop"
+                Content="E-STOP [SPACE]"
+                Command="{Binding TriggerEstopCommand}"
+                AutomationProperties.Name="Dừng khẩn cấp E-STOP"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

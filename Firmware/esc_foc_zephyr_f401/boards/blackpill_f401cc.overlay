@@ -1,14 +1,15 @@
 /*
- * DeviceTree Overlay — ESC_BTL_01122026 Field-Oriented Control (FOC) Firmware v3.0
+ * DeviceTree Overlay — ESC_BTL_01122026 Field-Oriented Control (FOC) Firmware v3.5
  * Target: STM32F401CCU6 WeAct Black Pill, Zephyr RTOS 3.7.0
  *
  * Peripheral ownership:
- *   - TIM1  (PA8..10, PB13..15) : Direct STM32 LL (20 kHz Center-Aligned SVPWM + 1000 ns BDTR dead-time)
- *   - ADC1 + DMA2_Stream0       : Direct STM32 LL (8-rank 15-cycle fast circular scan: PA0..PA7 -> 20 kHz FOC ISR)
+ *   - TIM1  (PA8..10, PB13..15) : Direct STM32 LL (16 kHz Center-Aligned SVPWM + 1202 ns BDTR dead-time)
+ *   - TIM2  (internal only)     : Hardware One-Pulse trigger bridge (TIM1_OC4REF -> ITR0 -> TIM2_TRGO -> ADC1)
+ *   - ADC1 + DMA2_Stream0       : Direct STM32 LL (8-rank 15-cycle hardware-triggered scan -> prio-0 FOC ISR)
  *   - I2C1  (PB6=SCL, PB7=SDA)  : Direct STM32 LL (400 kHz MT6701 14-bit magnetic encoder on Header J1;
  *                                 Zephyr &i2c1 MUST stay disabled because default DTS maps I2C1 to PB8/PB9!)
  *   - PB1, PB8, PB9             : LM339DR ZCD inputs (kept read-only for telemetry / diagnostics)
- *   - PA11, PA12                : Native USB Type-C CDC ACM (ALL physical UARTs DISABLED)
+ *   - PA11, PA12                : Native USB Type-C CDC ACM (IRQ prio 5 < FOC prio 0; ALL UARTs DISABLED)
  *   - PC13                      : Onboard WeAct User LED (Active LOW)
  */
 
@@ -79,8 +80,10 @@
 	status = "okay";
 };
 
-/* Native USB Type-C CDC ACM Virtual COM Port (PA11/PA12) */
+/* Native USB Type-C CDC ACM Virtual COM Port (PA11/PA12)
+ * Demote OTG_FS IRQ from default prio 0 -> prio 5 so 16 kHz FOC DMA2 (prio 0) is NEVER preempted! */
 &zephyr_udc0 {
+	interrupts = <67 5>;
 	cdc_acm_uart0: cdc_acm_uart0 {
 		compatible = "zephyr,cdc-acm-uart";
 	};

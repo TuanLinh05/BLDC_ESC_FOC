@@ -18,7 +18,7 @@ SUITES = [
     ("test_esc_scope_nvm", ["test_esc_scope_nvm.c", "esc_foc_scope.c", "esc_nvm.c", "esc_foc_math.c"]),
     (
         "test_esc_foc_ctrl",
-        ["test_esc_foc_ctrl.c", "esc_foc_ctrl.c", "esc_foc_observer.c", "esc_foc_smo.c", "esc_foc_math.c", "esc_sensors_math.c"],
+        ["test_esc_foc_ctrl.c", "esc_foc_ctrl.c", "esc_chime.c", "esc_foc_observer.c", "esc_foc_smo.c", "esc_foc_math.c", "esc_sensors_math.c"],
     ),
     (
         "test_esc_foc_safety_proto",
@@ -27,8 +27,11 @@ SUITES = [
             "esc_protocol.c",
             "esc_safety.c",
             "esc_foc_ctrl.c",
+            "esc_chime.c",
             "esc_foc_observer.c",
             "esc_foc_smo.c",
+            "esc_foc_scope.c",
+            "esc_nvm.c",
             "esc_foc_math.c",
             "esc_sensors_math.c",
         ],

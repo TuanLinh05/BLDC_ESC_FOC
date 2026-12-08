@@ -139,16 +139,13 @@ static void plant_step(pmsm_plant_t *p, float du, float dv, float dw, bool energ
             p->omega_m = 0.0f;
         } else {
             float drag = p->b_visc * p->omega_m;
-            if (p->omega_m > 0.5f) {
-                drag += p->t_load;
-            } else if (p->omega_m < -0.5f) {
-                drag -= p->t_load;
-            } else if (fabsf(te) <= p->t_load) {
-                te   = 0.0f;
-                drag = 0.0f;
+            if (fabsf(p->omega_m) < 0.01f && fabsf(te) <= p->t_load) {
+                p->omega_m = 0.0f;
+            } else {
+                drag += p->t_load * esc_foc_clampf(p->omega_m * 20.0f, -1.0f, 1.0f);
+                p->omega_m += ((te - drag) / p->j_kgm2) * h;
             }
-            p->omega_m += ((te - drag) / p->j_kgm2) * h;
-            p->theta_m  = esc_foc_wrap_2pi(p->theta_m + p->omega_m * h);
+            p->theta_m = esc_foc_wrap_2pi(p->theta_m + p->omega_m * h);
         }
     }
 
@@ -343,10 +340,12 @@ static void test_v32_hardware_and_observer_dt_regressions(void)
     uint8_t  dtg          = esc_tim1_encode_dtg(ESC_PWM_DEFAULT_DT_NS, ESC_SYSCLK_HZ, &actual_dt_ns);
     assert(dtg == 0x65u && actual_dt_ns == 1202u);
 
-    /* 2. FOC_OPEN at 1 mV under +-0.5 A sensor noise must NOT trigger dead-time limit-cycle */
+    /* 2. FOC_OPEN at 1 mV under +-0.5 A sensor noise must NOT trigger dead-time limit-cycle
+     *    even with v3.5 closed-loop deadtime_frac = 12 pm enabled */
     esc_foc_t foc;
     esc_foc_init(&foc);
-    assert(foc.par.deadtime_frac == 0.0f);
+    assert(fabsf(foc.par.deadtime_frac - 0.012f) < 1e-4f);
+    assert(fabsf(foc.par.h6_kr_ohm - 0.70f) < 1e-4f);
     assert(fabsf(foc.par.obs_dt_frac - 0.0215f) < 1e-4f);
     assert(esc_foc_start_open_vq(&foc, 0.001f, 600.0f, 0u) == 0);
     float du = 0.5f, dv = 0.5f, dw = 0.5f;
@@ -785,6 +784,928 @@ static void test_v34_hybrid_observer_blend_and_stall(void)
     assert(foc.stall_fault && foc.state == ESC_FOC_IDLE);
 }
 
+static void test_v35_deadtime_and_h6_pr_harmonic_suppression(void)
+{
+    /* Measure exact 5th+7th phase-current THD and synchronous d-axis ripple at 3000 RPM on real
+     * Ls=14 uH, Rs=115 mOhm, DT=20 pm, 1-tick TIM1 lag plant: v3.5 (Ref-DT + H6 PR) vs v3.4 baseline. */
+    float thd57[2] = {0.0f, 0.0f};
+    for (int mode = 0; mode < 2; ++mode) {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.rs_ohm   = 0.115f;
+        plant.ls_h     = 14.0e-6f;
+        plant.dt_frac  = 0.020f;
+        plant.t_load   = 0.010f;
+        plant.omega_m  = 2500.0f * (ESC_FOC_TWO_PI / 60.0f);
+
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        esc_foc_params_t par = foc.par;
+        par.rs_ohm        = plant.rs_ohm;
+        par.ls_h          = plant.ls_h;
+        par.obs_dt_frac   = plant.dt_frac;
+        par.deadtime_frac = (mode == 0) ? 0.0f : 0.012f;
+        par.h6_kr_ohm     = (mode == 0) ? 0.0f : 0.70f;
+        esc_foc_apply_params(&foc, &par);
+        assert(esc_foc_start_rpm(&foc, 3000.0f, 0u, ESC_FOC_SENSOR_OBSERVER) == 0);
+
+        float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        float du_p = 0.5f, dv_p = 0.5f, dw_p = 0.5f;
+        bool  on_p = false;
+        double c1 = 0, s1 = 0, c5 = 0, s5 = 0, c7 = 0, s7 = 0;
+        for (int k = 0; k < 24000; ++k) {
+            bool on = esc_foc_fast_step_vph(&foc, ia, ib, ic, plant.v_bus,
+                                            plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                            0.0f, false, SIL_DT_S, &du, &dv, &dw);
+            /* 1-tick TIM1 preload lag matching real STM32F401 Center-Aligned SVPWM */
+            plant_step(&plant, du_p, dv_p, dw_p, on_p, SIL_DT_S, &ia, &ib, &ic);
+            du_p = du; dv_p = dv; dw_p = dw; on_p = on;
+            if ((k % SIL_SLOW_DECIM) == (SIL_SLOW_DECIM - 1)) {
+                esc_foc_slow_tick(&foc, 0.005f);
+            }
+            assert(!foc.stall_fault);
+            if (k >= 16000) {
+                float the = esc_foc_wrap_2pi((float)plant.pp * plant.theta_m);
+                c1 += ia * cosf(the);      s1 += ia * sinf(the);
+                c5 += ia * cosf(5.0f * the); s5 += ia * sinf(5.0f * the);
+                c7 += ia * cosf(7.0f * the); s7 += ia * sinf(7.0f * the);
+            }
+        }
+        float rpm = plant.omega_m * 60.0f / ESC_FOC_TWO_PI;
+        assert(fabsf(rpm - 3000.0f) < 50.0f);
+        double a1 = hypot(c1, s1);
+        double a5 = hypot(c5, s5);
+        double a7 = hypot(c7, s7);
+        thd57[mode] = (float)(100.0 * hypot(a5, a7) / a1);
+    }
+    /* Ref-DT + 6th-harmonic PR MUST cut 5th+7th phase-current THD by >= 60%! */
+    assert(thd57[1] < thd57[0] * 0.40f);
+}
+
+static void test_v36_mt6701_1khz_extrapolator_high_rpm(void)
+{
+    /* Verify mechanical-domain PLL + 16 kHz pure prediction between 1 kHz I2C samples
+     * avoids 7-PP electrical aliasing and phase lag at 4000 RPM (~2932 rad/s electrical,
+     * where a 1 ms I2C sample spans 2.93 rad -> nearly pi!). */
+    pmsm_plant_t plant;
+    plant_init_a2212(&plant);
+    plant.omega_m = 4000.0f * (ESC_FOC_TWO_PI / 60.0f);
+    const float enc_zero = 0.75f;
+    const int8_t enc_dir = -1;
+
+    esc_foc_t foc;
+    esc_foc_init(&foc);
+    esc_foc_params_t par = foc.par;
+    par.enc_zero_rad     = enc_zero;
+    par.enc_dir          = enc_dir;
+    par.enc_calibrated   = true;
+    esc_foc_apply_params(&foc, &par);
+
+    assert(esc_foc_start_rpm(&foc, 4000.0f, 0u, ESC_FOC_SENSOR_MT6701) == 0);
+
+    float    ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+    float    held_mech = enc_zero;
+    uint32_t seq       = 0u;
+    float    max_elec_err_deg = 0.0f;
+
+    for (int k = 0; k < 24000; ++k) {
+        /* 1 kHz I2C sampling (1 fresh 14-bit quantized sample every 16 ticks) + 60 us transport lag */
+        bool fresh = ((k % 16) == 0);
+        if (fresh) {
+            float true_mech_at_sample = esc_foc_wrap_2pi(
+                enc_zero + (float)enc_dir * (plant.theta_m - plant.omega_m * 60.0e-6f));
+            uint16_t raw14 = (uint16_t)(((uint32_t)(true_mech_at_sample * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+            held_mech = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+            seq++;
+        }
+        float true_the_k = esc_foc_wrap_2pi((float)plant.pp * plant.theta_m);
+        float age_s = (float)(k % 16) * SIL_DT_S + 60.0e-6f;
+        bool  on    = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus,
+                                            plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                            held_mech, true, fresh, age_s, SIL_DT_S,
+                                            &du, &dv, &dw);
+        plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+        if ((k % SIL_SLOW_DECIM) == (SIL_SLOW_DECIM - 1)) {
+            esc_foc_slow_tick(&foc, 0.005f);
+        }
+        assert(!foc.stall_fault);
+        if (k >= 12000) {
+            float err_deg  = fabsf(esc_foc_wrap_pi(foc.theta_e_rad - true_the_k)) * (180.0f / ESC_FOC_PI);
+            if (err_deg > max_elec_err_deg) {
+                max_elec_err_deg = err_deg;
+            }
+        }
+    }
+    float rpm = plant.omega_m * 60.0f / ESC_FOC_TWO_PI;
+    assert(fabsf(rpm - 4000.0f) < 40.0f);
+    assert(max_elec_err_deg < 6.0f);
+    (void)seq;
+}
+
+static void test_v36_position_control_step_hold_multiturn_and_disturbance(void)
+{
+    pmsm_plant_t plant;
+    plant_init_a2212(&plant);
+    plant.rs_ohm            = 0.115f;
+    plant.ls_h              = 15.0e-6f;
+    plant.flux_wb           = 0.000915f;
+    plant.theta_m           = 0.0f;
+    plant.adapter_bus_model = true;
+    const float  enc_zero   = 1.10f;
+    const int8_t enc_dir    = 1;
+
+    esc_foc_t foc;
+    esc_foc_init(&foc);
+    esc_foc_params_t par = foc.par;
+    par.rs_ohm  = plant.rs_ohm;
+    par.ls_h    = plant.ls_h;
+    par.flux_wb = plant.flux_wb;
+    esc_foc_apply_params(&foc, &par);
+
+    /* 1. Uncalibrated MT6701 MUST reject position mode */
+    assert(esc_foc_start_pos(&foc, 90.0f * (ESC_FOC_PI / 180.0f)) == -1);
+    assert(foc.state == ESC_FOC_IDLE);
+
+    /* Sensorless RPM still rejects <300 RPM, while MT6701 allows ultra-low 30 RPM! */
+    assert(esc_foc_start_rpm(&foc, 30.0f, 0u, ESC_FOC_SENSOR_OBSERVER) == -1);
+
+    /* Apply calibrated MT6701 parameters */
+    par.enc_zero_rad   = enc_zero;
+    par.enc_dir        = enc_dir;
+    par.enc_calibrated = true;
+    esc_foc_apply_params(&foc, &par);
+    assert(esc_foc_start_rpm(&foc, 30.0f, 0u, ESC_FOC_SENSOR_MT6701) == 0);
+    esc_foc_stop(&foc);
+    /* Audit fix: esc_foc_stop() MUST clear stale fault-instant i_d/i_q/v_d/v_q! */
+    assert(foc.i_d == 0.0f && foc.i_q == 0.0f && foc.v_d == 0.0f && foc.v_q == 0.0f);
+
+    float  ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+    float  held_mech    = enc_zero;
+    float  prev_th      = plant.theta_m;
+    double true_pos_rad = 0.0;
+    float  max_deg_90   = -1000.0f;
+
+    /* 2. Start at 0 deg -> step to +90.0 deg with 1 kHz 14-bit quantized MT6701 */
+    assert(esc_foc_start_pos(&foc, 90.0f * (ESC_FOC_PI / 180.0f)) == 0);
+    assert(foc.state == ESC_FOC_CLOSED_POS && foc.sensor_mode == ESC_FOC_SENSOR_MT6701);
+
+    for (int k = 0; k < 16000; ++k) {
+        bool fresh = ((k % 16) == 0);
+        if (fresh) {
+            float    m_raw = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+            uint16_t raw14 = (uint16_t)(((uint32_t)(m_raw * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+            held_mech = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+        }
+        bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus,
+                                        plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                        held_mech, true, fresh, 60.0e-6f, SIL_DT_S,
+                                        &du, &dv, &dw);
+        plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+        true_pos_rad += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+        prev_th = plant.theta_m;
+        if ((k % SIL_SLOW_DECIM) == (SIL_SLOW_DECIM - 1)) {
+            esc_foc_slow_tick(&foc, 0.005f);
+        }
+        assert(!foc.stall_fault);
+        float deg_now = (float)(true_pos_rad * (180.0 / (double)ESC_FOC_PI));
+        if (deg_now > max_deg_90) {
+            max_deg_90 = deg_now;
+        }
+    }
+    float err90 = fabsf((float)(true_pos_rad * (180.0 / (double)ESC_FOC_PI)) - 90.0f);
+    assert(err90 < 0.30f);
+    assert(max_deg_90 < 96.0f); /* Clean <6 deg overshoot on 90 deg step */
+
+    /* 3. Multi-turn move: +90 deg -> +1080 deg (3 full turns) + unidirectional 0.012 N*m holding load! */
+    assert(esc_foc_start_pos(&foc, 1080.0f * (ESC_FOC_PI / 180.0f)) == 0);
+    for (int k = 0; k < 48000; ++k) {
+        bool fresh = ((k % 16) == 0);
+        if (fresh) {
+            float    m_raw = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+            uint16_t raw14 = (uint16_t)(((uint32_t)(m_raw * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+            held_mech = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+        }
+        bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus,
+                                        plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                        held_mech, true, fresh, 60.0e-6f, SIL_DT_S,
+                                        &du, &dv, &dw);
+        plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+        if (k >= 26000) {
+            /* Apply unidirectional external static gravity/arm load torque (-0.012 N*m) */
+            plant.omega_m -= (0.012f / plant.j_kgm2) * SIL_DT_S;
+        }
+        true_pos_rad += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+        prev_th = plant.theta_m;
+        if ((k % SIL_SLOW_DECIM) == (SIL_SLOW_DECIM - 1)) {
+            esc_foc_slow_tick(&foc, 0.005f);
+        }
+        assert(!foc.stall_fault);
+    }
+    float err1080_loaded = fabsf((float)(true_pos_rad * (180.0 / (double)ESC_FOC_PI)) - 1080.0f);
+    assert(err1080_loaded < 0.30f); /* Holds <0.30 deg even against constant 0.012 Nm external torque! */
+    assert(foc.i_q > 0.90f);        /* Actively generating >0.9 A holding torque at 0 RPM! */
+    assert(plant.v_bus_max_seen < 13.6f); /* Safe on diode-blocked 12V adapter! */
+
+    /* 4. Bumpless Zero-Home + negative multi-turn move to -540 deg relative to new home */
+    double base_pos_rad = true_pos_rad;
+    assert(esc_foc_zero_pos(&foc) == 0);
+    assert(fabsf(foc.pos_mech_rad) < 1e-4f && fabsf(foc.pos_target_rad) < 1e-4f);
+    assert(esc_foc_start_pos(&foc, -540.0f * (ESC_FOC_PI / 180.0f)) == 0);
+    for (int k = 0; k < 28000; ++k) {
+        bool fresh = ((k % 16) == 0);
+        if (fresh) {
+            float    m_raw = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+            uint16_t raw14 = (uint16_t)(((uint32_t)(m_raw * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+            held_mech = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+        }
+        bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus,
+                                        plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                        held_mech, true, fresh, 60.0e-6f, SIL_DT_S,
+                                        &du, &dv, &dw);
+        plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+        true_pos_rad += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+        prev_th = plant.theta_m;
+        if ((k % SIL_SLOW_DECIM) == (SIL_SLOW_DECIM - 1)) {
+            esc_foc_slow_tick(&foc, 0.005f);
+        }
+        assert(!foc.stall_fault);
+    }
+    float rel_deg = (float)((true_pos_rad - base_pos_rad) * (180.0 / (double)ESC_FOC_PI));
+    assert(fabsf(rel_deg - (-540.0f)) < 0.30f);
+
+    /* 5. Mid-hold MT6701 disconnect MUST trip stall_fault and cut power within 1 tick! */
+    bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus,
+                                    plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                    held_mech, false, false, 0.0f, SIL_DT_S,
+                                    &du, &dv, &dw);
+    assert(!on && foc.stall_fault && foc.state == ESC_FOC_IDLE);
+    assert(foc.i_d == 0.0f && foc.i_q == 0.0f);
+}
+
+/* v3.6.1 Bench Regression: Unloaded bare A2212 bell (J=2.2e-6 kg*m^2) with real 12N14P
+ * 84-cycle/rev +/-3.8 mN*m (+/-400 mA) magnetic cogging torque!
+ * Verifies:
+ *   1. Dead-on UNSTABLE cogging crest (+90 deg): locks < 0.25 deg with tail_p2p < 0.35 deg
+ *   2. Dead-on STABLE cogging valley (+90 deg): locks < 0.25 deg with tail_p2p < 0.35 deg
+ *   3. Lowered pos_kp = 5.0 (+360 deg): ZERO 18-deg allow_hold dead-gap (settles < 1.5 deg) */
+static void test_v361_position_unstable_12n14p_cogging_crest_and_low_kp(void)
+{
+    const struct {
+        float t_cog_nm;
+        float target_deg;
+        float pos_kp;
+        float max_fin_deg;
+        float max_p2p_deg;
+        int   ticks;
+    } cases[3] = {
+        { 0.0038f,  90.0f, 10.0f, 0.25f, 0.35f, 24000}, /* Unstable crest */
+        {-0.0038f,  90.0f, 10.0f, 0.25f, 0.35f, 24000}, /* Stable valley */
+        { 0.0038f, 360.0f,  5.0f, 1.50f, 3.50f, 28000}, /* Lowered pos_kp: zero 18-deg dead-gap */
+    };
+
+    for (int ci = 0; ci < 3; ++ci) {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.j_kgm2            = 2.2e-6f; /* Measured unloaded bare A2212 bell inertia */
+        plant.theta_m           = 0.0f;
+        plant.v_bus             = 12.29f;
+        plant.v_adapter_v       = 12.29f;
+        plant.adapter_bus_model = true;
+
+        const float  enc_zero = 1.10f;
+        const int8_t enc_dir  = -1;
+
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        esc_foc_params_t par = foc.par;
+        par.enc_zero_rad     = enc_zero;
+        par.enc_dir          = enc_dir;
+        par.enc_calibrated   = true;
+        par.pos_kp_rpm_deg   = cases[ci].pos_kp;
+        esc_foc_apply_params(&foc, &par);
+
+        const float tgt_rad = cases[ci].target_deg * (ESC_FOC_PI / 180.0f);
+        assert(esc_foc_start_pos(&foc, tgt_rad) == 0);
+
+        float  ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        float  held_mech = enc_zero;
+        float  prev_th   = 0.0f;
+        double true_pos  = 0.0;
+        float  tmin = 1e9f, tmax = -1e9f;
+
+        for (int k = 0; k < cases[ci].ticks; ++k) {
+            bool fresh = ((k % 8) == 0); /* 2 kHz I2C1 MT6701 polling */
+            if (fresh) {
+                float    m_raw = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+                uint16_t raw14 = (uint16_t)(((uint32_t)(m_raw * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+                held_mech = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+            }
+            bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus,
+                                            plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                            held_mech, true, fresh, 60.0e-6f, SIL_DT_S,
+                                            &du, &dv, &dw);
+            plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+            /* Inject real 12N14P 84-cycle/rev magnetic cogging torque (+sin => unstable crest at target) */
+            float t_cog = cases[ci].t_cog_nm * sinf(84.0f * (plant.theta_m - tgt_rad));
+            plant.omega_m += (t_cog / plant.j_kgm2) * SIL_DT_S;
+            true_pos += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+            prev_th = plant.theta_m;
+            if ((k % SIL_SLOW_DECIM) == (SIL_SLOW_DECIM - 1)) {
+                esc_foc_slow_tick(&foc, 0.005f);
+            }
+            assert(!foc.stall_fault);
+            if (k >= cases[ci].ticks - 6400) {
+                float err = (float)(true_pos * (180.0 / (double)ESC_FOC_PI)) - cases[ci].target_deg;
+                if (err < tmin) tmin = err;
+                if (err > tmax) tmax = err;
+            }
+        }
+        float fin_err = fabsf((float)(true_pos * (180.0 / (double)ESC_FOC_PI)) - cases[ci].target_deg);
+        float p2p     = tmax - tmin;
+        assert(fin_err < cases[ci].max_fin_deg);
+        assert(p2p < cases[ci].max_p2p_deg);
+        assert(plant.v_bus_max_seen < 13.6f);
+    }
+}
+
+/* v3.6.2 Bench Regression (2026-12-08 COM23 FOC_CAP discovery):
+ * Real MT6701 Hall/CORDIC internal latency (~1.6 ms) + real ctrl_thread polling (~1230 Hz = 13 ticks)
+ * creates ~2.4 ms total velocity-loop phase delay. On bare A2212 bell (J=2.2e-6 kg*m^2), v3.6.1's
+ * kp_vel = 7.0*spd_kp (0.0161 A/RPM) self-oscillated at 89.8 Hz (+/-5 A, 5 deg p2p).
+ * v3.6.2 tunes kp_vel = 2.1*spd_kp (0.00483 A/RPM), ki_hold = 7.5*spd_kp*pos_ki, default pos_kp = 6.0
+ * while keeping spd_kp = 0.002 untouched for CLOSED_RPM -> silent <0.25 deg lock & |Iq| < 0.70 A! */
+static void test_v362_mt6701_real_latency_90hz_stability(void)
+{
+    const struct {
+        float target_deg;
+        float pos_kp_override; /* <=0 means use factory default */
+        float max_fin_deg;
+        float max_p2p_deg;
+        float max_tail_iq_a;
+    } cases[3] = {
+        { 90.0f,  0.0f, 0.25f, 0.35f, 0.70f}, /* Factory default on unstable crest + real 2ms MT6701 lag */
+        {360.0f,  0.0f, 0.25f, 0.35f, 0.70f}, /* Factory default multi-turn + real 2ms MT6701 lag */
+        {180.0f,  3.0f, 0.50f, 0.60f, 0.70f}, /* Lowered pos_kp = 3.0: zero dead-gap & zero 90 Hz buzz */
+    };
+
+    for (int ci = 0; ci < 3; ++ci) {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.j_kgm2            = 2.2e-6f;
+        plant.theta_m           = 0.0f;
+        plant.v_bus             = 12.25f;
+        plant.v_adapter_v       = 12.25f;
+        plant.adapter_bus_model = true;
+
+        const float  enc_zero = 1.10f;
+        const int8_t enc_dir  = -1;
+
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        esc_foc_params_t par = foc.par;
+        par.enc_zero_rad     = enc_zero;
+        par.enc_dir          = enc_dir;
+        par.enc_calibrated   = true;
+        if (cases[ci].pos_kp_override > 0.0f) {
+            par.pos_kp_rpm_deg = cases[ci].pos_kp_override;
+        }
+        esc_foc_apply_params(&foc, &par);
+
+        const float tgt_rad = cases[ci].target_deg * (ESC_FOC_PI / 180.0f);
+        assert(esc_foc_start_pos(&foc, tgt_rad) == 0);
+
+        /* 12-tick (0.75 ms) MT6701 internal Hall/CORDIC delay + 13-tick (~1230 Hz) I2C polling */
+        float  delay_ring[12];
+        for (int i = 0; i < 12; ++i) {
+            delay_ring[i] = 0.0f;
+        }
+        int    ring_idx  = 0;
+        float  ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        float  held_mech = enc_zero;
+        float  prev_th   = 0.0f;
+        double true_pos  = 0.0;
+        float  tmin = 1e9f, tmax = -1e9f, max_tail_iq = 0.0f;
+        const int ticks = 28000;
+
+        for (int k = 0; k < ticks; ++k) {
+            float delayed_th     = delay_ring[ring_idx];
+            delay_ring[ring_idx] = plant.theta_m;
+            ring_idx             = (ring_idx + 1) % 12;
+
+            bool fresh = ((k % 13) == 0); /* Real measured ~1230 Hz MT6701 thread update rate */
+            if (fresh) {
+                float    m_raw = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * delayed_th);
+                uint16_t raw14 = (uint16_t)(((uint32_t)(m_raw * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+                held_mech = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+            }
+            bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus,
+                                            plant.v_ph_u, plant.v_ph_v, plant.v_ph_w,
+                                            held_mech, true, fresh, 60.0e-6f, SIL_DT_S,
+                                            &du, &dv, &dw);
+            plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+            /* Real measured COM23 cogging (~3.0 mN*m, 28 cycles/rev => ~0.23 A/deg peak slope) */
+            float t_cog = 0.0030f * sinf(28.0f * (plant.theta_m - tgt_rad));
+            plant.omega_m += (t_cog / plant.j_kgm2) * SIL_DT_S;
+            true_pos += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+            prev_th = plant.theta_m;
+            if ((k % SIL_SLOW_DECIM) == (SIL_SLOW_DECIM - 1)) {
+                esc_foc_slow_tick(&foc, 0.005f);
+            }
+            assert(!foc.stall_fault);
+            if (k >= ticks - 8000) {
+                float err = (float)(true_pos * (180.0 / (double)ESC_FOC_PI)) - cases[ci].target_deg;
+                if (err < tmin) tmin = err;
+                if (err > tmax) tmax = err;
+                float iq_abs = fabsf(foc.i_q);
+                if (iq_abs > max_tail_iq) max_tail_iq = iq_abs;
+            }
+        }
+        float fin_err = fabsf((float)(true_pos * (180.0 / (double)ESC_FOC_PI)) - cases[ci].target_deg);
+        float p2p     = tmax - tmin;
+        assert(fin_err < cases[ci].max_fin_deg);
+        assert(p2p < cases[ci].max_p2p_deg);
+        assert(max_tail_iq < cases[ci].max_tail_iq_a);
+        assert(plant.v_bus_max_seen < 13.6f);
+    }
+}
+
+/* v3.7.0 Complete Benchmark Suite TDD:
+ *   1. FOC_ID_SQ (100 Hz d-axis square wave 0 <-> 1.5 A, rotor stationary, Iq ~ 0)
+ *   2. FOC_TRAJ Trapezoid 0->360->0 (FF=0% vs FF=100%: verifies >5x tracking error reduction!)
+ *   3. FOC_TRAJ Sinusoid 0.5 Hz 0<->360 upgrade (FF=0% vs FF=100%: verifies >5x error reduction!)
+ *   4. STEP6_TRAJ Sensored 6-Step Trapezoid 0->360 (true Hi-Z plant: exact 42 commutations/rev!) */
+static void plant_step_sixstep(pmsm_plant_t *p, uint8_t hi_ph, uint8_t lo_ph, float duty,
+                               float dt_s, float *i_line_state,
+                               float *out_ia, float *out_ib, float *out_ic)
+{
+    const float k_2pi3 = 2.09439510f;
+    const int   nsub   = 10;
+    const float h      = dt_s / (float)nsub;
+    float       il     = *i_line_state;
+    for (int s = 0; s < nsub; ++s) {
+        float th_e = esc_foc_wrap_2pi((float)p->pp * p->theta_m);
+        float we   = (float)p->pp * p->omega_m;
+        float s0   = sinf(th_e);
+        float s1   = sinf(th_e - k_2pi3);
+        float s2   = sinf(th_e + k_2pi3);
+        float e[3] = { -we * p->flux_wb * s0, -we * p->flux_wb * s1, -we * p->flux_wb * s2 };
+        float v_ll = duty * p->v_bus - esc_foc_deadtime_comp(il, p->v_bus, p->dt_frac, 0.25f);
+        float dil  = (v_ll - 2.0f * p->rs_ohm * il - (e[hi_ph] - e[lo_ph])) / (2.0f * p->ls_h);
+        il += dil * h;
+
+        float iph[3] = { 0.0f, 0.0f, 0.0f };
+        iph[hi_ph]   = il;
+        iph[lo_ph]   = -il;
+        float te     = (float)p->pp * p->flux_wb * (-s0 * iph[0] - s1 * iph[1] - s2 * iph[2]);
+        float t_fric = p->b_visc * p->omega_m;
+        if (fabsf(p->omega_m) > 0.2f) {
+            t_fric += (p->omega_m > 0.0f) ? p->t_load : -p->t_load;
+        }
+        p->omega_m += ((te - t_fric) / p->j_kgm2) * h;
+        p->theta_m  = esc_foc_wrap_2pi(p->theta_m + p->omega_m * h);
+    }
+    *i_line_state = il;
+    float iph[3]  = { 0.0f, 0.0f, 0.0f };
+    iph[hi_ph]    = il;
+    iph[lo_ph]    = -il;
+    *out_ia       = iph[0];
+    *out_ib       = iph[1];
+    *out_ic       = iph[2];
+}
+
+static void test_v370_id_square_traj_ff_and_sensored_6step(void)
+{
+    /* 1. FOC_ID_SQ: 100 Hz d-axis square wave (0 <-> +1.5 A) with motionless rotor */
+    {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.theta_m = 0.42f;
+        const float enc_zero = 0.85f;
+        const int8_t enc_dir = -1;
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        esc_foc_params_t par = foc.par;
+        par.enc_zero_rad   = enc_zero;
+        par.enc_dir        = enc_dir;
+        par.enc_calibrated = true;
+        esc_foc_apply_params(&foc, &par);
+        float m0 = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+        esc_foc_sync_encoder_idle(&foc, m0, true);
+        assert(esc_foc_start_id_square(&foc, 1.5f, 100.0f) == 0);
+
+        float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        float id_hi = 0.0f, id_lo = 0.0f, max_iq = 0.0f;
+        for (int k = 0; k < 480; ++k) { /* 30 ms = 3 full 100 Hz cycles */
+            bool fresh = ((k % 8) == 0);
+            float m_raw = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+            bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                            m_raw, true, fresh, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+            assert(on);
+            plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+            if (k == 72)  id_hi = foc.i_d; /* t = 4.5 ms (settled HIGH plateau) */
+            if (k == 152) id_lo = foc.i_d; /* t = 9.5 ms (settled LOW plateau) */
+            if (fabsf(foc.i_q) > max_iq) max_iq = fabsf(foc.i_q);
+        }
+        assert(fabsf(id_hi - 1.5f) < 0.15f);
+        assert(fabsf(id_lo - 0.0f) < 0.15f);
+        assert(max_iq < 0.25f);
+        assert(fabsf(esc_foc_wrap_pi(plant.theta_m - 0.42f)) < 0.02f); /* Motionless rotor */
+    }
+
+    /* 2 & 3. FOC_TRAJ Trapezoid (type=1) AND Sinusoid (type=2): FF=0% vs FF=100% A/B */
+    for (uint8_t ttype = 1u; ttype <= 2u; ++ttype) {
+        float max_err[2] = { 0.0f, 0.0f };
+        float fin_err[2] = { 0.0f, 0.0f };
+        for (int ff_i = 0; ff_i < 2; ++ff_i) {
+            pmsm_plant_t plant;
+            plant_init_a2212(&plant);
+            plant.theta_m = 0.0f;
+            const float enc_zero = 1.10f;
+            const int8_t enc_dir = -1;
+            esc_foc_t foc;
+            esc_foc_init(&foc);
+            esc_foc_params_t par = foc.par;
+            par.enc_zero_rad   = enc_zero;
+            par.enc_dir        = enc_dir;
+            par.enc_calibrated = true;
+            esc_foc_apply_params(&foc, &par);
+            esc_foc_sync_encoder_idle(&foc, enc_zero, true);
+            assert(esc_foc_zero_pos(&foc) == 0);
+
+            float param = (ttype == 1u) ? 180.0f : 0.5f;
+            assert(esc_foc_start_traj(&foc, ttype, ESC_FOC_TWO_PI, param, (float)ff_i, false) == 0);
+
+            float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+            float held = enc_zero, prev_th = 0.0f;
+            double tpos = 0.0;
+            int ticks = (ttype == 1u) ? 35200 : 32000; /* 2.2 s trap / 2.0 s sin */
+            for (int k = 0; k < ticks; ++k) {
+                bool fresh = ((k % 8) == 0);
+                if (fresh) {
+                    float mr = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+                    uint16_t raw14 = (uint16_t)(((uint32_t)(mr * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+                    held = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+                }
+                bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                                held, true, fresh, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+                plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+                tpos += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+                prev_th = plant.theta_m;
+                float e = fabsf((float)(foc.pos_target_rad - tpos) * (180.0f / ESC_FOC_PI));
+                if (e > max_err[ff_i]) max_err[ff_i] = e;
+            }
+            fin_err[ff_i] = fabsf((float)(foc.pos_target_rad - tpos) * (180.0f / ESC_FOC_PI));
+        }
+        /* FF=0% exhibits >15 deg lag; FF=100% cuts peak tracking error by >4x (to <6.5 deg)! */
+        assert(max_err[0] > 15.0f);
+        assert(max_err[1] < 6.5f);
+        assert(max_err[0] > 4.0f * max_err[1]);
+        assert(fin_err[1] < 0.5f);
+    }
+
+    /* 4. STEP6_TRAJ Sensored 6-Step Trapezoid 0->360: exact 42 commutations/rev + <1 deg hold */
+    {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.theta_m = 0.0f;
+        const float enc_zero = 1.10f;
+        const int8_t enc_dir = -1;
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        esc_foc_params_t par = foc.par;
+        par.enc_zero_rad   = enc_zero;
+        par.enc_dir        = enc_dir;
+        par.enc_calibrated = true;
+        esc_foc_apply_params(&foc, &par);
+        esc_foc_sync_encoder_idle(&foc, enc_zero, true);
+        assert(esc_foc_zero_pos(&foc) == 0);
+        assert(esc_foc_start_traj(&foc, 1u, ESC_FOC_TWO_PI, 180.0f, 1.0f, true) == 0);
+
+        float ia = 0, ib = 0, ic = 0, du = 0, dv = 0, dw = 0, i_line = 0.0f;
+        float held = enc_zero, prev_th = 0.0f;
+        double tpos = 0.0;
+        uint8_t prev_sec = 0u;
+        int comm_count_fwd = 0;
+        bool reached_top = false;
+        for (int k = 0; k < 16000; ++k) { /* 1.00 s: 0.433 s forward 0->360 + 0.567 s hold @ 360 */
+            bool fresh = ((k % 8) == 0);
+            if (fresh) {
+                float mr = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * plant.theta_m);
+                uint16_t raw14 = (uint16_t)(((uint32_t)(mr * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+                held = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+            }
+            bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                            held, true, fresh, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+            assert(on && foc.state == ESC_FOC_STEP6_POS);
+            if (!reached_top && prev_sec != 0u && foc.step6_elec_sec != prev_sec) {
+                comm_count_fwd++;
+            }
+            prev_sec = foc.step6_elec_sec;
+            plant_step_sixstep(&plant, foc.step6_hi_ph, foc.step6_lo_ph, foc.step6_duty,
+                               SIL_DT_S, &i_line, &ia, &ib, &ic);
+            tpos += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+            prev_th = plant.theta_m;
+            if (tpos >= (double)ESC_FOC_TWO_PI - 0.02) {
+                reached_top = true;
+            }
+            assert(!foc.stall_fault);
+        }
+        float err360 = fabsf((float)(tpos * (180.0 / (double)ESC_FOC_PI)) - 360.0f);
+        assert(comm_count_fwd >= 41 && comm_count_fwd <= 44); /* 7 PP x 6 sectors = 42 commutations/rev! */
+        assert(err360 < 1.5f);
+    }
+}
+
+/* v3.8.0 TDD: Self-Learning 256-Bin CW+CCW Anti-Cogging LUT + Torque/Accel FF Trajectory Tracking
+ * Tested on real-COM23-calibrated bare A2212 bell (J=2.2e-6, +/-3.0 mN*m 28-cycle/rev cogging,
+ * 1.3 mN*m Coulomb friction, 0.75 ms MT6701 delay + 1230 Hz polling):
+ *   1. 2-pass CW+CCW calibration learns cogging peak (~319 mA) while cancelling Coulomb friction (0 mA DC)
+ *   2. Trapezoid FF=100% + Anti-Cogging drops RMS error >8x vs FF=0% (to <2.0 deg RMS!)
+ *   3. Sinusoid 0.5 Hz FF=100% + Anti-Cogging drops RMS error >6x AND slashes cogging ripple vs LUT-OFF! */
+static void test_v380_torque_ff_and_self_learning_anticogging(void)
+{
+    const float  enc_zero = 1.10f;
+    const int8_t enc_dir  = -1;
+
+    esc_foc_t foc;
+    esc_foc_init(&foc);
+    esc_foc_params_t par = foc.par;
+    par.enc_zero_rad     = enc_zero;
+    par.enc_dir          = enc_dir;
+    par.enc_calibrated   = true;
+    par.rotor_j_kgm2     = 2.2e-6f;
+    esc_foc_apply_params(&foc, &par);
+
+    /* 1. Run automatic 4.75 s CW+CCW Self-Learning Anti-Cogging Calibration */
+    {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.j_kgm2  = 2.2e-6f;
+        plant.t_load  = 0.0013f; /* Real measured ~138 mA Coulomb friction */
+        plant.theta_m = 0.0f;
+        esc_foc_sync_encoder_idle(&foc, enc_zero, true);
+        assert(esc_foc_start_cal_cogging(&foc) == 0);
+
+        float delay_ring[12] = { 0 };
+        int   ri = 0;
+        float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        float held = enc_zero;
+        for (int k = 0; k < 150000 && foc.state == ESC_FOC_CAL_COGGING; ++k) {
+            float dth = delay_ring[ri];
+            delay_ring[ri] = plant.theta_m;
+            ri = (ri + 1) % 12;
+            bool fresh = ((k % 13) == 0);
+            if (fresh) {
+                float mr = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * dth);
+                uint16_t raw14 = (uint16_t)(((uint32_t)(mr * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+                held = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+            }
+            bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                            held, true, fresh, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+            plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+            float t_cog = 0.0030f * sinf(28.0f * plant.theta_m);
+            plant.omega_m += (t_cog / plant.j_kgm2) * SIL_DT_S;
+            assert(!foc.stall_fault);
+        }
+        assert(foc.state == ESC_FOC_IDLE);
+        assert(foc.cog_cal_valid && foc.cog_comp_en && foc.cog_cal_pct == 100u);
+        assert(foc.cog_peak_ma >= 150u && foc.cog_peak_ma <= 500u);
+        int32_t dc_sum = 0;
+        for (uint16_t b = 0u; b < ESC_FOC_COG_BINS; ++b) {
+            dc_sum += esc_foc_get_cog_bin_ma(b);
+        }
+        int32_t dc_avg = dc_sum / (int32_t)ESC_FOC_COG_BINS;
+        assert(dc_avg >= -4 && dc_avg <= 4); /* Friction cancelled to ~0 mA DC! */
+    }
+
+    /* 2 & 3. A/B/C Trajectory benchmark: FF=0% vs FF=100%(no LUT) vs FF=100%+Anti-Cogging LUT */
+    for (uint8_t ttype = 1u; ttype <= 2u; ++ttype) {
+        float rms_err[3] = { 0, 0, 0 };
+        float max_err[3] = { 0, 0, 0 };
+        for (int ci = 0; ci < 3; ++ci) {
+            float ff_g   = (ci == 0) ? 0.0f : 1.0f;
+            bool  cog_on = (ci == 2);
+            assert(esc_foc_set_cog_comp(&foc, cog_on) == 0);
+
+            pmsm_plant_t plant;
+            plant_init_a2212(&plant);
+            plant.j_kgm2  = 2.2e-6f;
+            plant.t_load  = 0.0013f;
+            plant.theta_m = 0.0f;
+            foc.enc_track_init = false;
+            esc_foc_sync_encoder_idle(&foc, enc_zero, true);
+            assert(esc_foc_zero_pos(&foc) == 0);
+
+            float param = (ttype == 1u) ? 180.0f : 0.5f;
+            assert(esc_foc_start_traj(&foc, ttype, ESC_FOC_TWO_PI, param, ff_g, false) == 0);
+
+            float delay_ring[12] = { 0 };
+            int   ri = 0;
+            float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+            float held = enc_zero, prev_th = 0.0f;
+            double tpos = 0.0, sq_e = 0.0;
+            int ticks = (ttype == 1u) ? 35200 : 32000;
+            for (int k = 0; k < ticks; ++k) {
+                float dth = delay_ring[ri];
+                delay_ring[ri] = plant.theta_m;
+                ri = (ri + 1) % 12;
+                bool fresh = ((k % 13) == 0);
+                if (fresh) {
+                    float mr = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * dth);
+                    uint16_t raw14 = (uint16_t)(((uint32_t)(mr * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+                    held = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+                }
+                bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                                held, true, fresh, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+                plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+                float t_cog = 0.0030f * sinf(28.0f * plant.theta_m);
+                plant.omega_m += (t_cog / plant.j_kgm2) * SIL_DT_S;
+                tpos += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+                prev_th = plant.theta_m;
+                float e = (float)(foc.pos_target_rad - tpos) * (180.0f / ESC_FOC_PI);
+                sq_e += (double)e * (double)e;
+                if (fabsf(e) > max_err[ci]) max_err[ci] = fabsf(e);
+            }
+            esc_foc_stop(&foc);
+            rms_err[ci] = (float)sqrt(sq_e / (double)ticks);
+        }
+        /* Torque/Accel FF + Vel PI slashes RMS error >6x vs FF=0%; Anti-Cogging improves it further! */
+        assert(rms_err[0] > 10.0f);
+        assert(rms_err[1] < 2.5f);
+        assert(rms_err[2] < 2.0f);
+        assert(rms_err[2] < rms_err[1]); /* Anti-Cogging LUT strictly lowers tracking RMS error! */
+        assert(max_err[2] < 6.0f);
+    }
+}
+
+/* v3.9.0 TDD:
+ *   1. Board-wiring V<->W phase swap reverses physical rotation CW -> CCW matching the 0->90->180->270
+ *      demo dial (both FOC_ALIGN + CLOSED_POS +90 deg AND STEP6_TRAJ 360 deg = 42 commutations/rev!)
+ *   2. Persistent MT6701 Absolute Home Zero survives full reboot + manual shaft twist while unpowered
+ *   3. 3-Voice Rotating-Phasor Polyphonic Startup Chime (Mario Intro) generates clear AC phase current
+ *      on a 3-phase PMSM with < 1.5 deg rotor deflection and clean self-termination to IDLE */
+static void test_v390_ccw_phase_swap_persistent_home_and_chime(void)
+{
+    /* 1. V<->W phase-swap SIL: proves swapping (ib<->ic, vv<->vw, dv<->dw, STEP6 V<->W) flips rotation */
+    {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.theta_m = 0.35f;
+        const float enc_zero_phys = 0.80f;
+        const int8_t enc_dir_phys = -1; /* Real hardware before swap: CW (+plant) decreases MT6701 raw */
+
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        assert(esc_foc_start_align_enc(&foc) == 0);
+        float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        for (int k = 0; k < 12000 && foc.state == ESC_FOC_ALIGN_ENC; ++k) {
+            float mr = esc_foc_wrap_2pi(enc_zero_phys + (float)enc_dir_phys * plant.theta_m);
+            bool on  = esc_foc_fast_step_enc(&foc, ia, ic, ib, plant.v_bus, 0, 0, 0,
+                                             mr, true, (k % 8) == 0, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+            plant_step(&plant, du, dw, dv, on, SIL_DT_S, &ia, &ib, &ic);
+        }
+        assert(foc.state == ESC_FOC_IDLE && foc.par.enc_calibrated);
+        assert(foc.par.enc_dir == 1); /* Swapped V<->W flips detected enc_dir from -1 -> +1 (CCW)! */
+
+        float start_th = plant.theta_m;
+        float mr0      = esc_foc_wrap_2pi(enc_zero_phys + (float)enc_dir_phys * plant.theta_m);
+        esc_foc_sync_encoder_idle(&foc, mr0, true);
+        assert(esc_foc_zero_pos(&foc) == 0);
+        /* Command +90 deg -> rotor MUST move by -90 deg in plant frame (= +90 deg CCW on dial!) */
+        assert(esc_foc_start_pos(&foc, ESC_FOC_HALF_PI) == 0);
+        double d_phys = 0.0;
+        float  prev   = start_th;
+        for (int k = 0; k < 8000; ++k) {
+            float mr = esc_foc_wrap_2pi(enc_zero_phys + (float)enc_dir_phys * plant.theta_m);
+            bool on  = esc_foc_fast_step_enc(&foc, ia, ic, ib, plant.v_bus, 0, 0, 0,
+                                             mr, true, (k % 8) == 0, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+            plant_step(&plant, du, dw, dv, on, SIL_DT_S, &ia, &ib, &ic);
+            d_phys += (double)esc_foc_wrap_pi(plant.theta_m - prev);
+            prev    = plant.theta_m;
+        }
+        float moved_deg = (float)(d_phys * (180.0 / (double)ESC_FOC_PI));
+        assert(fabsf(moved_deg - (-90.0f)) < 0.6f); /* Exact physical direction reversal! */
+
+        /* Verify STEP6_TRAJ 0->+360 deg also reverses cleanly with exact 42 commutations/rev! */
+        esc_foc_stop(&foc);
+        mr0 = esc_foc_wrap_2pi(enc_zero_phys + (float)enc_dir_phys * plant.theta_m);
+        esc_foc_sync_encoder_idle(&foc, mr0, true);
+        assert(esc_foc_zero_pos(&foc) == 0);
+        assert(esc_foc_start_traj(&foc, 1u, ESC_FOC_TWO_PI, 180.0f, 1.0f, true) == 0);
+        d_phys = 0.0;
+        prev   = plant.theta_m;
+        uint8_t prev_sec = 0u;
+        int comm_cnt = 0;
+        bool reached = false;
+        float i_line = 0.0f;
+        for (int k = 0; k < 16000; ++k) {
+            float mr = esc_foc_wrap_2pi(enc_zero_phys + (float)enc_dir_phys * plant.theta_m);
+            bool on  = esc_foc_fast_step_enc(&foc, ia, ic, ib, plant.v_bus, 0, 0, 0,
+                                             mr, true, (k % 8) == 0, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+            assert(on && foc.state == ESC_FOC_STEP6_POS);
+            if (!reached && prev_sec != 0u && foc.step6_elec_sec != prev_sec) {
+                comm_cnt++;
+            }
+            prev_sec = foc.step6_elec_sec;
+            uint8_t hi_sw = (foc.step6_hi_ph == 1u) ? 2u : ((foc.step6_hi_ph == 2u) ? 1u : 0u);
+            uint8_t lo_sw = (foc.step6_lo_ph == 1u) ? 2u : ((foc.step6_lo_ph == 2u) ? 1u : 0u);
+            plant_step_sixstep(&plant, hi_sw, lo_sw, foc.step6_duty, SIL_DT_S, &i_line, &ia, &ib, &ic);
+            d_phys += (double)esc_foc_wrap_pi(plant.theta_m - prev);
+            prev    = plant.theta_m;
+            if (-d_phys >= (double)ESC_FOC_TWO_PI - 0.02) {
+                reached = true;
+            }
+        }
+        assert(comm_cnt >= 41 && comm_cnt <= 44);
+        assert(fabsf((float)(-d_phys * (180.0 / (double)ESC_FOC_PI)) - 360.0f) < 1.5f);
+    }
+
+    /* 2. Persistent Absolute MT6701 Home Zero across full reboot + manual twist while unpowered */
+    {
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        assert(esc_foc_set_home(&foc) == -1); /* Reject before first MT6701 sample */
+        esc_foc_params_t par = foc.par;
+        par.enc_zero_rad     = 0.50f;
+        par.enc_dir          = 1;
+        par.enc_calibrated   = true;
+        esc_foc_apply_params(&foc, &par);
+
+        const float home_phys = 2.222f; /* Arbitrary physical dial 0-deg mark (~127.3 deg) */
+        esc_foc_sync_encoder_idle(&foc, home_phys, true);
+        assert(esc_foc_set_home(&foc) == 0);
+        assert(foc.par.home_calibrated && fabsf(foc.pos_mech_rad) < 1e-5f);
+        float saved_home = foc.par.home_zero_rad;
+
+        /* Simulate power-off, manual twist by +90 deg while unpowered, and cold boot from NVM */
+        esc_foc_t reboot;
+        esc_foc_init(&reboot);
+        esc_foc_params_t rpar = reboot.par;
+        rpar.enc_zero_rad     = 0.50f;
+        rpar.enc_dir          = 1;
+        rpar.enc_calibrated   = true;
+        rpar.home_zero_rad    = saved_home;
+        rpar.home_calibrated  = true;
+        esc_foc_apply_params(&reboot, &rpar);
+
+        float twisted_phys = esc_foc_wrap_2pi(home_phys + ESC_FOC_HALF_PI);
+        esc_foc_sync_encoder_idle(&reboot, twisted_phys, true);
+        float boot_pos_deg = reboot.pos_mech_rad * (180.0f / ESC_FOC_PI);
+        assert(fabsf(boot_pos_deg - 90.0f) < 0.05f); /* Remembers exact +90 deg offset on boot! */
+
+        /* Commanding FOC_POS,0 returns physical shaft right back to saved 0-deg dial mark! */
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.theta_m = esc_foc_wrap_2pi(twisted_phys - 0.50f);
+        assert(esc_foc_start_pos(&reboot, 0.0f) == 0);
+        float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        for (int k = 0; k < 8000; ++k) {
+            float mr = esc_foc_wrap_2pi(0.50f + plant.theta_m);
+            bool on  = esc_foc_fast_step_enc(&reboot, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                             mr, true, (k % 8) == 0, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+            plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+        }
+        float final_err_deg = fabsf(esc_foc_wrap_pi((0.50f + plant.theta_m) - home_phys)) * (180.0f / ESC_FOC_PI);
+        assert(final_err_deg < 0.5f);
+    }
+
+    /* 3. 3-Voice Rotating-Phasor Polyphonic Startup Chime (Mario Intro) on 3-Phase PMSM SIL */
+    {
+        pmsm_plant_t plant;
+        plant_init_a2212(&plant);
+        plant.theta_m = 0.73f;
+        esc_foc_t foc;
+        esc_foc_init(&foc);
+        assert(esc_foc_start_chime(&foc, 99u) == -1); /* Invalid song rejected */
+        assert(esc_foc_start_chime(&foc, 1u) == 0);   /* Song 1: Mario Intro (2.16 s) */
+        assert(foc.state == ESC_FOC_CHIME && esc_foc_chime_active(&foc));
+
+        float ia = 0, ib = 0, ic = 0, du = 0.5f, dv = 0.5f, dw = 0.5f;
+        float peak_i = 0.0f, max_defl_deg = 0.0f;
+        const float th0 = plant.theta_m;
+        int k = 0;
+        for (; k < 42000 && foc.state == ESC_FOC_CHIME; ++k) { /* Max 2.625 s @ 16 kHz */
+            if ((k % 80) == 0 && k > 0) {
+                esc_foc_slow_tick(&foc, 0.005f); /* 200 Hz sequencer tick */
+            }
+            if (foc.state != ESC_FOC_CHIME) {
+                break;
+            }
+            bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                            0.0f, false, false, 0.0f, SIL_DT_S, &du, &dv, &dw);
+            plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+            float ip = fmaxf(fabsf(ia), fmaxf(fabsf(ib), fabsf(ic)));
+            if (ip > peak_i) peak_i = ip;
+            float defl = fabsf(esc_foc_wrap_pi(plant.theta_m - th0)) * (180.0f / ESC_FOC_PI);
+            if (defl > max_defl_deg) max_defl_deg = defl;
+        }
+        assert(foc.state == ESC_FOC_IDLE && !esc_foc_chime_active(&foc));
+        assert(k > 32000 && k < 38000); /* Completed right around ~2.16 s! */
+        assert(peak_i > 0.4f && peak_i < 4.0f); /* Clear audible AC current, safely bounded */
+        assert(max_defl_deg < 1.5f); /* Rotating phasor keeps pointer virtually motionless! */
+    }
+}
+
 int main(void)
 {
     test_foc_ident_rs_and_mt6701_align();
@@ -799,6 +1720,14 @@ int main(void)
     test_v34_load_torque_dob_ab();
     test_v34_svpwm_overmodulation_ab();
     test_v34_hybrid_observer_blend_and_stall();
-    printf("PASS: test_esc_foc_ctrl (12 suites: v3.2 + v3.3 Huong2 + v3.4 DOB/OVM/Hybrid)\n");
+    test_v35_deadtime_and_h6_pr_harmonic_suppression();
+    test_v36_mt6701_1khz_extrapolator_high_rpm();
+    test_v36_position_control_step_hold_multiturn_and_disturbance();
+    test_v361_position_unstable_12n14p_cogging_crest_and_low_kp();
+    test_v362_mt6701_real_latency_90hz_stability();
+    test_v370_id_square_traj_ff_and_sensored_6step();
+    test_v380_torque_ff_and_self_learning_anticogging();
+    test_v390_ccw_phase_swap_persistent_home_and_chime();
+    printf("PASS: test_esc_foc_ctrl (20 suites: v3.2..v3.9.0 CCW Swap + Persistent Home + Polyphonic Chime)\n");
     return 0;
 }

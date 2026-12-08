@@ -7,9 +7,9 @@ Dự án thiết kế và điều khiển **ESC 3 pha cho động cơ BLDC (A221
 | Thư mục | Mô tả |
 |---|---|
 | `Hardware/` | Thiết kế mạch Altium Designer gồm board chính `ESC_BTL_01122026` và mạch `DriverFET_04122026` (schematic, PCB, PDF, script auto-layout). |
-| `Firmware/` | 3 bộ firmware Zephyr RTOS 3.7.0 cho STM32F401CCU6:<br>• `esc_bringup_zephyr_f401`: kiểm thử phần cứng theo từng giai đoạn<br>• `esc_sensorless_zephyr_f401`: điều khiển Sensorless 6-Step BEMF (v2.5.0)<br>• `esc_foc_zephyr_f401`: điều khiển FOC 16 kHz SVPWM + Flux Observer / MT6701 (v3.1.0) |
-| `Tools/esc_debug_gui/` | Giao diện điều khiển & giám sát real-time viết bằng PyQt6 + `pyqtgraph`, tích hợp sẵn Mock ESC Simulator và bộ test `pytest`. |
-| `3D_Print/ESC_A2212_MT6701_Stand/` | Bộ gá thử nghiệm in 3D (CadQuery, STL, STEP, 3MF cho Bambu Lab A1) đỡ board ESC, động cơ A2212 và cảm biến MT6701. |
+| `Firmware/` | 3 bộ firmware Zephyr RTOS 3.7.0 cho STM32F401CCU6:<br>• `esc_bringup_zephyr_f401`: kiểm thử phần cứng theo từng giai đoạn<br>• `esc_sensorless_zephyr_f401`: điều khiển Sensorless 6-Step BEMF (v2.5.0)<br>• `esc_foc_zephyr_f401`: điều khiển FOC 16 kHz SVPWM + Flux Observer / MT6701 / Position Control (v3.9.0) |
+| `Tools/` | Phần mềm điều khiển & giám sát trên PC:<br>• `esc_debug_gui/`: Debug GUI (PyQt6 + `pyqtgraph`) + Mock ESC Simulator<br>• `esc_gui/`: BLDC ESC Studio demo GUI (PyQt6, Auto Calib, FFT)<br>• `esc_gui_avalonia/`: BLDC ESC Studio (.NET 10 Avalonia UI + xUnit headless tests) |
+| `3D_Print/ESC_A2212_MT6701_Stand/` | Bộ gá thử nghiệm in 3D (CadQuery, STL, STEP, 3MF cho Bambu Lab A1) đỡ board ESC, động cơ A2212, cảm biến MT6701 và bộ kim/thước đo góc 360°. |
 | `Data/` | Dữ liệu đo thực nghiệm trên mạch thật (Sensorless 6-Step và FOC) cùng script phân tích/đồ thị. |
 
 ## Phần cứng chính (`ESC_BTL_01122026`)
@@ -48,5 +48,7 @@ pytest -v tests
 - [Firmware Bring-Up](Firmware/esc_bringup_zephyr_f401/README.md)
 - [Firmware Sensorless 6-Step](Firmware/esc_sensorless_zephyr_f401/README.md)
 - [Firmware FOC](Firmware/esc_foc_zephyr_f401/README.md)
-- [Debug GUI](Tools/esc_debug_gui/README.md)
+- [Debug GUI (PyQt6)](Tools/esc_debug_gui/README.md)
+- [ESC Studio Demo GUI (PyQt6)](Tools/esc_gui/README.md)
+- [ESC Studio GUI (Avalonia .NET 10)](Tools/esc_gui_avalonia/README.md)
 - [Hướng dẫn in 3D & lắp ráp](3D_Print/ESC_A2212_MT6701_Stand/HUONG_DAN_IN_VA_LAP.md)

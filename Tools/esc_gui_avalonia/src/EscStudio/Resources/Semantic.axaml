@@ -1,0 +1,91 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceInclude Source="avares://EscStudio/Resources/Primitives.axaml"/>
+  </ResourceDictionary.MergedDictionaries>
+
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <!-- Surfaces (Strong visual contrast between canvas and cards) -->
+      <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="{StaticResource CanvasLight}"/>
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="SurfaceMutedBrush" Color="{StaticResource Slate100}"/>
+      <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource Slate150}"/>
+      <SolidColorBrush x:Key="SurfacePressedBrush" Color="{StaticResource Slate200}"/>
+
+      <!-- Text -->
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource Slate900}"/>
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource Slate700}"/>
+      <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource Slate600}"/>
+      <SolidColorBrush x:Key="TextDisabledBrush" Color="{StaticResource Slate400}"/>
+      <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFF"/>
+
+      <!-- Borders & Grid -->
+      <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource Slate300}"/>
+      <SolidColorBrush x:Key="BorderStrongBrush" Color="{StaticResource Slate400}"/>
+      <SolidColorBrush x:Key="PlotGridBrush" Color="{StaticResource Slate200}"/>
+
+      <!-- Primary Accent -->
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Cobalt600}"/>
+      <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource Cobalt700}"/>
+      <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource Cobalt800}"/>
+      <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource Cobalt50}"/>
+      <SolidColorBrush x:Key="AccentBorderBrush" Color="{StaticResource Cobalt200}"/>
+
+      <!-- Status Semantics -->
+      <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource Emerald700}"/>
+      <SolidColorBrush x:Key="SuccessBgBrush" Color="{StaticResource Emerald50}"/>
+      <SolidColorBrush x:Key="SuccessBorderBrush" Color="{StaticResource Emerald200}"/>
+
+      <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource Amber700}"/>
+      <SolidColorBrush x:Key="WarningBgBrush" Color="{StaticResource Amber50}"/>
+      <SolidColorBrush x:Key="WarningBorderBrush" Color="{StaticResource Amber300}"/>
+
+      <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource Crimson600}"/>
+      <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource Crimson700}"/>
+      <SolidColorBrush x:Key="DangerPressedBrush" Color="{StaticResource Crimson800}"/>
+      <SolidColorBrush x:Key="DangerBgBrush" Color="{StaticResource Crimson50}"/>
+      <SolidColorBrush x:Key="DangerBorderBrush" Color="{StaticResource Crimson200}"/>
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="{StaticResource Slate950}"/>
+      <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Slate900}"/>
+      <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#1E293B"/>
+      <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#172033"/>
+      <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#263348"/>
+      <SolidColorBrush x:Key="SurfacePressedBrush" Color="#334155"/>
+
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource Slate50}"/>
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource Slate200}"/>
+      <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource Slate300}"/>
+      <SolidColorBrush x:Key="TextDisabledBrush" Color="{StaticResource Slate600}"/>
+      <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFF"/>
+
+      <SolidColorBrush x:Key="BorderBrush" Color="#334155"/>
+      <SolidColorBrush x:Key="BorderStrongBrush" Color="{StaticResource Slate600}"/>
+      <SolidColorBrush x:Key="PlotGridBrush" Color="#334155"/>
+
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Cobalt400}"/>
+      <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource Cobalt600}"/>
+      <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource Cobalt700}"/>
+      <SolidColorBrush x:Key="AccentSoftBrush" Color="#172554"/>
+      <SolidColorBrush x:Key="AccentBorderBrush" Color="#1D4ED8"/>
+
+      <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80"/>
+      <SolidColorBrush x:Key="SuccessBgBrush" Color="#052E16"/>
+      <SolidColorBrush x:Key="SuccessBorderBrush" Color="#166534"/>
+
+      <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24"/>
+      <SolidColorBrush x:Key="WarningBgBrush" Color="#451A03"/>
+      <SolidColorBrush x:Key="WarningBorderBrush" Color="#B45309"/>
+
+      <SolidColorBrush x:Key="DangerBrush" Color="#F87171"/>
+      <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource Crimson600}"/>
+      <SolidColorBrush x:Key="DangerPressedBrush" Color="{StaticResource Crimson700}"/>
+      <SolidColorBrush x:Key="DangerBgBrush" Color="#450A0A"/>
+      <SolidColorBrush x:Key="DangerBorderBrush" Color="#991B1B"/>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
