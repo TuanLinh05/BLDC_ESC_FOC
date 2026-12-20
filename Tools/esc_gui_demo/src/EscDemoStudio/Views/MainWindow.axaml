@@ -1,0 +1,92 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EscDemoStudio.ViewModels"
+        xmlns:views="using:EscDemoStudio.Views"
+        xmlns:ctrl="using:EscDemoStudio.Controls"
+        x:Class="EscDemoStudio.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="BLDC ESC Demo Studio - STM32F401 FOC v3.9 &amp; Position Control"
+        Width="1360"
+        Height="780"
+        MinWidth="1120"
+        MinHeight="660"
+        WindowDecorations="Full">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="0">
+    <!-- Row 0: Persistent Global Safety TopBar -->
+    <views:TopBarView x:Name="TopBar" Grid.Row="0"/>
+
+    <!-- Row 1: Left Control Rail + Right 5-Tab Workspace (Zero Root ScrollViewer) -->
+    <Grid Grid.Row="1"
+          ColumnDefinitions="Auto,*"
+          ColumnSpacing="12"
+          Margin="{StaticResource PaddingPage}">
+
+      <views:ControlRailView x:Name="ControlRail"
+                             Grid.Column="0"
+                             VerticalAlignment="Top"/>
+
+      <Grid Grid.Column="1"
+            RowDefinitions="Auto,*,Auto"
+            RowSpacing="8">
+
+        <!-- KPI Summary Strip -->
+        <views:KpiRowView x:Name="KpiRow" Grid.Row="0"/>
+
+        <!-- 5-Tab Segmented Workspace + Top-Right Plot Actions -->
+        <Grid Grid.Row="1">
+          <TabControl x:Name="ViewTabs"
+                      Classes="workspaceTabs"
+                      SelectedIndex="{Binding SelectedTabIndex}">
+
+            <TabItem Header="Giám sát 20 Hz">
+              <views:LiveMonitorTabView x:Name="LiveMonitorTab"/>
+            </TabItem>
+
+            <TabItem Header="Vị trí 360°">
+              <views:PositionTabView x:Name="PositionTab"/>
+            </TabItem>
+
+            <TabItem Header="Quỹ đạo &amp; 6-Step">
+              <views:TrajectoryTabView x:Name="TrajectoryTab"/>
+            </TabItem>
+
+            <TabItem Header="Scope &amp; FFT">
+              <views:ScopeTabView x:Name="ScopeTab"/>
+            </TabItem>
+
+            <TabItem Header="Thông số &amp; Tiện ích">
+              <views:UtilitiesTabView x:Name="UtilitiesTab"/>
+            </TabItem>
+          </TabControl>
+
+          <!-- Top-right quick plot controls aligned with Tab bar -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="6"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Top"
+                      Margin="0,1,0,0">
+            <Button x:Name="PausePlotsButton"
+                    Classes="segment"
+                    Classes.active="{Binding IsPlotsPaused}"
+                    MinHeight="34"
+                    Content="{Binding PauseButtonText}"
+                    Command="{Binding TogglePausePlotsCommand}"/>
+            <Button x:Name="ClearPlotsButton"
+                    MinHeight="34"
+                    Content="Xóa đồ thị"
+                    Command="{Binding ClearPlotsCommand}"/>
+          </StackPanel>
+        </Grid>
+
+        <!-- Bottom Feedback Bar -->
+        <Border x:Name="FeedbackStrip"
+                Grid.Row="2"
+                Classes="statusStrip"
+                ctrl:StatusHelper.Tone="{Binding FeedbackTone}">
+          <TextBlock Text="{Binding FeedbackText}" TextTrimming="CharacterEllipsis"/>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

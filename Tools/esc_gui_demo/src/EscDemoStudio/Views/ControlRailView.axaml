@@ -1,0 +1,293 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EscDemoStudio.ViewModels"
+             xmlns:core="using:EscDemoStudio.Core"
+             xmlns:ctrl="using:EscDemoStudio.Controls"
+             x:Class="EscDemoStudio.Views.ControlRailView"
+             x:DataType="vm:MainViewModel"
+             Width="308">
+  <StackPanel Spacing="9">
+    <!-- Card 1: Auto Calibration, MT6701 Align & Flash Persistence -->
+    <Border Classes="card" Padding="11,9">
+      <StackPanel Spacing="7">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+          <TextBlock Grid.Column="0"
+                     Classes="h2"
+                     Text="1. Hiệu chuẩn"
+                     VerticalAlignment="Center"/>
+          <Border x:Name="CalibStatusBadge"
+                  Grid.Column="1"
+                  Classes="pill"
+                  ctrl:StatusHelper.Tone="{Binding CalibStatusTone}">
+            <TextBlock Text="{Binding CalibStatusText}"/>
+          </Border>
+          <Button x:Name="CalibToggleButton"
+                  Grid.Column="2"
+                  Classes="compactToggle"
+                  Content="{Binding CalibToggleText}"
+                  Command="{Binding ToggleCalibExpandedCommand}"/>
+        </Grid>
+
+        <TextBlock x:Name="CalibCompactSummary"
+                   Classes="monoXs"
+                   IsVisible="{Binding IsCalibCollapsed}"
+                   Text="{Binding CalibCompactSummary}"
+                   TextTrimming="CharacterEllipsis"/>
+
+        <StackPanel x:Name="CalibBody"
+                    IsVisible="{Binding IsCalibExpanded}"
+                    Spacing="5">
+          <Button x:Name="AutoCalibButton"
+                  Classes="primary"
+                  Content="Auto Calib Động Cơ (5 bước)"
+                  IsEnabled="{Binding CanRunCalibOrDrive}"
+                  Command="{Binding StartAutoCalibCommand}"
+                  HorizontalAlignment="Stretch"/>
+
+          <Grid ColumnDefinitions="1.25*,1*,0.95*" ColumnSpacing="5">
+            <Button x:Name="AlignEncoderButton"
+                    Grid.Column="0"
+                    Classes="subtle"
+                    Padding="4,3"
+                    Content="Align MT6701"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding AlignEncoderCommand}"
+                    HorizontalAlignment="Stretch"
+                    ToolTip.Tip="Căn chỉnh góc điện 0 deg và chiều quay encoder MT6701"/>
+            <Button x:Name="QuickSaveFlashButton"
+                    Grid.Column="1"
+                    Classes="subtle"
+                    Padding="4,3"
+                    Content="Lưu Flash"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.SaveFlashCommand}"
+                    HorizontalAlignment="Stretch"
+                    ToolTip.Tip="Lưu toàn bộ hiệu chuẩn, MT6701 và Home vào Flash Sector 5"/>
+            <Button x:Name="QuickLoadFlashButton"
+                    Grid.Column="2"
+                    Classes="subtle"
+                    Padding="4,3"
+                    Content="Tải Flash"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.LoadFlashCommand}"
+                    HorizontalAlignment="Stretch"
+                    ToolTip.Tip="Tải lại cấu hình đã lưu từ Flash Sector 5"/>
+          </Grid>
+
+          <ProgressBar Minimum="0"
+                       Maximum="5"
+                       Value="{Binding CalibStepProgress}"
+                       Height="5"
+                       CornerRadius="3"/>
+
+          <TextBlock Classes="muted"
+                     Text="{Binding CalibStageText}"
+                     TextWrapping="Wrap"/>
+
+          <Border Classes="subSurface" Padding="8,5">
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="2" ColumnSpacing="6">
+              <TextBlock x:Name="RsValueLabel" Grid.Row="0" Grid.Column="0" Classes="monoXs" Text="{Binding RsText}"/>
+              <TextBlock x:Name="LsValueLabel" Grid.Row="0" Grid.Column="1" Classes="monoXs" Text="{Binding LsText}"/>
+              <TextBlock x:Name="FluxValueLabel" Grid.Row="1" Grid.Column="0" Classes="monoXs" Text="{Binding FluxText}"/>
+              <TextBlock x:Name="EncoderValueLabel" Grid.Row="1" Grid.Column="1" Classes="monoXs" Text="{Binding EncoderText}"/>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Card 2: 4-Mode FOC Drive Control -->
+    <Border Classes="card" Padding="11,9">
+      <StackPanel Spacing="7">
+        <TextBlock Classes="h2" Text="2. Vận hành động cơ (FOC v3.9)"/>
+
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="Chế độ điều khiển"/>
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="5">
+            <Button x:Name="ModeSpeedButton"
+                    Grid.Row="0" Grid.Column="0"
+                    Classes="segment"
+                    Classes.active="{Binding IsSpeedModeSelected}"
+                    Content="Tốc độ (RPM)"
+                    Command="{Binding SelectDriveModeCommand}"
+                    CommandParameter="speed"
+                    HorizontalAlignment="Stretch"/>
+            <Button x:Name="ModePositionButton"
+                    Grid.Row="0" Grid.Column="1"
+                    Classes="segment"
+                    Classes.active="{Binding IsPositionModeSelected}"
+                    Content="Vị trí (Góc)"
+                    Command="{Binding SelectDriveModeCommand}"
+                    CommandParameter="position"
+                    HorizontalAlignment="Stretch"/>
+            <Button x:Name="ModeTorqueButton"
+                    Grid.Row="1" Grid.Column="0"
+                    Classes="segment"
+                    Classes.active="{Binding IsTorqueModeSelected}"
+                    Content="Mô-men (Iq)"
+                    Command="{Binding SelectDriveModeCommand}"
+                    CommandParameter="torque"
+                    HorizontalAlignment="Stretch"/>
+            <Button x:Name="ModeOpenLoopButton"
+                    Grid.Row="1" Grid.Column="1"
+                    Classes="segment"
+                    Classes.active="{Binding IsOpenLoopModeSelected}"
+                    Content="Vòng hở (Open)"
+                    Command="{Binding SelectDriveModeCommand}"
+                    CommandParameter="open"
+                    HorizontalAlignment="Stretch"/>
+          </Grid>
+        </StackPanel>
+
+        <!-- Observer Selector (Speed / Torque) -->
+        <Grid x:Name="ObserverSection"
+              IsVisible="{Binding ShowObserverSelector}"
+              ColumnDefinitions="Auto,*"
+              ColumnSpacing="6">
+          <TextBlock Grid.Column="0"
+                     Classes="label"
+                     Text="Nguồn góc:"
+                     VerticalAlignment="Center"/>
+          <ComboBox x:Name="ObserverCombo"
+                    Grid.Column="1"
+                    ItemsSource="{Binding ObserverChoices}"
+                    SelectedItem="{Binding SelectedObserver}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="core:OptimizedPresets+ObserverChoice">
+                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+
+        <!-- Direction Selector (Speed / Torque / OpenLoop) -->
+        <Grid x:Name="DirectionSection"
+              IsVisible="{Binding ShowDirectionSelector}"
+              ColumnDefinitions="Auto,*,*"
+              ColumnSpacing="6">
+          <TextBlock Grid.Column="0"
+                     Classes="label"
+                     Text="Chiều:"
+                     VerticalAlignment="Center"/>
+          <Button x:Name="DirPosButton"
+                  Grid.Column="1"
+                  Classes="segment"
+                  Classes.active="{Binding IsDirectionPos}"
+                  Content="+ CCW"
+                  Command="{Binding SelectDirectionCommand}"
+                  CommandParameter="pos"
+                  HorizontalAlignment="Stretch"/>
+          <Button x:Name="DirNegButton"
+                  Grid.Column="2"
+                  Classes="segment"
+                  Classes.active="{Binding IsDirectionNeg}"
+                  Content="- CW"
+                  Command="{Binding SelectDirectionCommand}"
+                  CommandParameter="neg"
+                  HorizontalAlignment="Stretch"/>
+        </Grid>
+
+        <!-- Quick Home/Zero Row when Position mode is selected -->
+        <Grid x:Name="PositionQuickSection"
+              IsVisible="{Binding ShowPositionQuickRow}"
+              ColumnDefinitions="*,*"
+              ColumnSpacing="6">
+          <Button x:Name="RailSetHomeButton"
+                  Grid.Column="0"
+                  Classes="subtle"
+                  Content="Đặt Home 0 deg"
+                  IsEnabled="{Binding IsConnected}"
+                  Command="{Binding Position.SetHomeZeroCommand}"
+                  HorizontalAlignment="Stretch"/>
+          <Button x:Name="RailZeroPosButton"
+                  Grid.Column="1"
+                  Classes="subtle"
+                  Content="Zero tạm thời"
+                  IsEnabled="{Binding IsConnected}"
+                  Command="{Binding Position.ZeroPositionCommand}"
+                  HorizontalAlignment="Stretch"/>
+        </Grid>
+
+        <!-- Open-Loop Vq Amplitude Row -->
+        <Grid x:Name="OpenLoopVqSection"
+              IsVisible="{Binding ShowOpenLoopVqRow}"
+              ColumnDefinitions="*,Auto"
+              ColumnSpacing="8">
+          <TextBlock Grid.Column="0"
+                     Classes="label"
+                     Text="Điện áp Vq (mV)"
+                     VerticalAlignment="Center"/>
+          <NumericUpDown x:Name="OpenLoopVqSpin"
+                         Grid.Column="1"
+                         Value="{Binding OpenLoopVqMv}"
+                         Minimum="100"
+                         Maximum="4000"
+                         Increment="50"
+                         FormatString="N0"
+                         Width="126"/>
+        </Grid>
+
+        <!-- Setpoint Input + Slider + Preset Chips -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Grid.Column="0"
+                     Classes="label"
+                     Text="{Binding SetpointTitle}"
+                     VerticalAlignment="Center"/>
+          <NumericUpDown x:Name="SetpointSpin"
+                         Grid.Column="1"
+                         Value="{Binding SetpointValue}"
+                         Minimum="{Binding SetpointMinimum}"
+                         Maximum="{Binding SetpointMaximum}"
+                         Increment="{Binding SetpointIncrement}"
+                         FormatString="N0"
+                         Width="126"/>
+        </Grid>
+
+        <Slider x:Name="SetpointSlider"
+                Minimum="{Binding SetpointSliderMin}"
+                Maximum="{Binding SetpointSliderMax}"
+                Value="{Binding SetpointSliderValue}"
+                Margin="0,-3"/>
+
+        <ItemsControl ItemsSource="{Binding PresetChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="4"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PresetChipItem">
+              <Button Classes="chip"
+                      Content="{Binding Label}"
+                      Command="{Binding SelectCommand}"
+                      Margin="2,0"
+                      HorizontalAlignment="Stretch"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid ColumnDefinitions="2*,*" ColumnSpacing="8" Margin="0,2,0,0">
+          <Button x:Name="StartMotorButton"
+                  Grid.Column="0"
+                  Classes="primary"
+                  Content="Chạy động cơ"
+                  IsEnabled="{Binding CanRunCalibOrDrive}"
+                  Command="{Binding StartMotorCommand}"
+                  HorizontalAlignment="Stretch"/>
+          <Button x:Name="StopMotorButton"
+                  Grid.Column="1"
+                  Classes="danger"
+                  Content="Dừng"
+                  IsEnabled="{Binding IsConnected}"
+                  Command="{Binding TriggerEstopCommand}"
+                  HorizontalAlignment="Stretch"/>
+        </Grid>
+
+        <TextBlock Classes="muted"
+                   Text="{Binding ProfileNote}"
+                   TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

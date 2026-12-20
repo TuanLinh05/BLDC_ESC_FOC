@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EscDemoStudio.ViewModels"
+             xmlns:ctrl="using:EscDemoStudio.Controls"
+             x:Class="EscDemoStudio.Views.PositionTabView"
+             x:DataType="vm:MainViewModel">
+  <Grid ColumnDefinitions="314,*" ColumnSpacing="10" Margin="0,8,0,0">
+    <!-- Left: Interactive 360 deg CCW Protractor Dial + Quick Demo & Home Controls -->
+    <Border Grid.Column="0" Classes="card" Padding="11,9">
+      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+        <!-- Header + Home Status Pill -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBlock Grid.Column="0" Classes="h2" Text="La bàn 360 deg (CCW)" VerticalAlignment="Center"/>
+          <Border x:Name="HomeStatusBadge"
+                  Grid.Column="1"
+                  Classes="pill"
+                  ctrl:StatusHelper.Tone="{Binding Position.HomeStatusTone}">
+            <TextBlock Text="{Binding Position.HomeStatusText}"/>
+          </Border>
+        </Grid>
+
+        <!-- Custom Skia 360 deg Dial (scales cleanly with available height) -->
+        <ctrl:PositionDialControl x:Name="PositionDial"
+                                  Grid.Row="1"
+                                  MinHeight="170"
+                                  ActualDeg="{Binding Position.ActualDeg}"
+                                  TargetDeg="{Binding Position.TargetDeg}"
+                                  IsInteractive="{Binding CanRunCalibOrDrive}"
+                                  AngleSelectedCommand="{Binding Position.GoToAngleCommand}"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Stretch"
+                                  AutomationProperties.Name="La bàn điều khiển vị trí 360 độ"/>
+
+        <!-- 3-Column Live Numeric Readout -->
+        <Border Grid.Row="2" Classes="subSurface" Padding="8,5">
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+              <TextBlock Classes="muted" Text="Góc thực" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="PosActualText" Classes="monoXs" Text="{Binding Position.ActualDegText}" HorizontalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+              <TextBlock Classes="muted" Text="Góc đặt" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="PosTargetText" Classes="monoXs" Text="{Binding Position.TargetDegText}" HorizontalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+              <TextBlock Classes="muted" Text="Sai số" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="PosErrorText" Classes="monoXs" Text="{Binding Position.ErrorDegText}" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Exact Angle Target Input -->
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <NumericUpDown x:Name="PosTargetSpin"
+                         Grid.Column="0"
+                         Value="{Binding Position.TargetInputDeg}"
+                         Minimum="-36000"
+                         Maximum="36000"
+                         Increment="15"
+                         FormatString="0.0"
+                         HorizontalAlignment="Stretch"/>
+          <Button x:Name="PosGoButton"
+                  Grid.Column="1"
+                  Classes="primary"
+                  Content="Đi tới góc"
+                  IsEnabled="{Binding CanRunCalibOrDrive}"
+                  Command="{Binding Position.GoToAngleCommand}"/>
+        </Grid>
+
+        <!-- Quick Cardinal & Multi-Turn Angle Chips -->
+        <StackPanel Grid.Row="4" Spacing="4">
+          <UniformGrid Columns="4">
+            <Button x:Name="PosChip0" Classes="chip" Content="0°" Margin="2,0" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanRunCalibOrDrive}" Command="{Binding Position.GoToAngleCommand}" CommandParameter="0"/>
+            <Button x:Name="PosChip90" Classes="chip" Content="90°" Margin="2,0" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanRunCalibOrDrive}" Command="{Binding Position.GoToAngleCommand}" CommandParameter="90"/>
+            <Button x:Name="PosChip180" Classes="chip" Content="180°" Margin="2,0" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanRunCalibOrDrive}" Command="{Binding Position.GoToAngleCommand}" CommandParameter="180"/>
+            <Button x:Name="PosChip270" Classes="chip" Content="270°" Margin="2,0" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanRunCalibOrDrive}" Command="{Binding Position.GoToAngleCommand}" CommandParameter="270"/>
+          </UniformGrid>
+          <UniformGrid Columns="3">
+            <Button x:Name="PosChipNeg360" Classes="chip" Content="-360°" Margin="2,0" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanRunCalibOrDrive}" Command="{Binding Position.GoToAngleCommand}" CommandParameter="-360"/>
+            <Button x:Name="PosChipPos360" Classes="chip" Content="+360°" Margin="2,0" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanRunCalibOrDrive}" Command="{Binding Position.GoToAngleCommand}" CommandParameter="360"/>
+            <Button x:Name="PosChip1080" Classes="chip" Content="+1080° (3 vòng)" Margin="2,0" HorizontalAlignment="Stretch"
+                    IsEnabled="{Binding CanRunCalibOrDrive}" Command="{Binding Position.GoToAngleCommand}" CommandParameter="1080"/>
+          </UniformGrid>
+        </StackPanel>
+
+        <!-- Auto Sequence Demo Button -->
+        <Button x:Name="DialDemoButton"
+                Grid.Row="5"
+                Classes="segment"
+                Classes.active="{Binding Position.IsDialDemoRunning}"
+                Content="{Binding Position.DialDemoButtonText}"
+                IsEnabled="{Binding CanRunCalibOrDrive}"
+                Command="{Binding Position.ToggleDialDemoCommand}"
+                HorizontalAlignment="Stretch"/>
+
+        <!-- Home 0 deg / Zero / Save Flash Row -->
+        <Grid Grid.Row="6" ColumnDefinitions="1.15*,0.95*,0.95*" ColumnSpacing="5">
+          <Button x:Name="PosSetHomeButton"
+                  Grid.Column="0"
+                  Classes="subtle"
+                  Padding="4,3"
+                  Content="Đặt Home 0°"
+                  IsEnabled="{Binding IsConnected}"
+                  Command="{Binding Position.SetHomeZeroCommand}"
+                  HorizontalAlignment="Stretch"/>
+          <Button x:Name="PosZeroTempButton"
+                  Grid.Column="1"
+                  Classes="subtle"
+                  Padding="4,3"
+                  Content="Zero tạm"
+                  IsEnabled="{Binding IsConnected}"
+                  Command="{Binding Position.ZeroPositionCommand}"
+                  HorizontalAlignment="Stretch"/>
+          <Button x:Name="PosSaveFlashButton"
+                  Grid.Column="2"
+                  Classes="subtle"
+                  Padding="4,3"
+                  Content="Lưu Flash"
+                  IsEnabled="{Binding CanRunCalibOrDrive}"
+                  Command="{Binding Utilities.SaveFlashCommand}"
+                  HorizontalAlignment="Stretch"/>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <!-- Right: 2 Stacked Separated Position Tracking Plots -->
+    <Grid Grid.Column="1" RowDefinitions="*,*" RowSpacing="10">
+      <Border Grid.Row="0" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Đáp ứng vị trí đa vòng - Góc thực &amp; Góc đặt (deg)" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Position.PosPlotBadge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Position.PosPlot}"/>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Sai số bám vị trí e_theta (deg)" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Position.PosErrorBadge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Position.PosErrorPlot}"/>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

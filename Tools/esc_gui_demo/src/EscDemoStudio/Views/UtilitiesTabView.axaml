@@ -1,0 +1,271 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EscDemoStudio.ViewModels"
+             xmlns:core="using:EscDemoStudio.Core"
+             xmlns:ctrl="using:EscDemoStudio.Controls"
+             x:Class="EscDemoStudio.Views.UtilitiesTabView"
+             x:DataType="vm:MainViewModel">
+  <Grid RowDefinitions="Auto,Auto" RowSpacing="10" Margin="0,8,0,0" VerticalAlignment="Top">
+    <!-- Top Row: 2 Non-Selectable Read-Only Specification Cards -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,*" ColumnSpacing="10">
+      <!-- Left Spec Card: Live 20 Hz Telemetry -->
+      <Border Grid.Column="0" Classes="card" Padding="12,10">
+        <StackPanel Spacing="7">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Thông số vận hành"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="Cập nhật 20 Hz"/>
+            </Border>
+          </Grid>
+
+          <Border Classes="specTableFrame">
+            <StackPanel>
+              <Border Classes="specTableHeader" Padding="10,5">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0" Classes="label" Text="Đại lượng đo"/>
+                  <TextBlock Grid.Column="1" Classes="label" Text="Giá trị hiện tại"/>
+                </Grid>
+              </Border>
+              <ItemsControl x:Name="OperationalSpecList"
+                            ItemsSource="{Binding Utilities.TelemetryRows}"
+                            Focusable="False"
+                            IsHitTestVisible="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TelemetryRowItem">
+                    <Border Classes="specTableRow" Padding="10,5">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0"
+                                   FontSize="12"
+                                   Text="{Binding MetricName}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1"
+                                   Classes="monoXs"
+                                   Text="{Binding MeasuredValue}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Right Spec Card: Motor ID, MT6701, Home & Protection -->
+      <Border Grid.Column="1" Classes="card" Padding="12,10">
+        <StackPanel Spacing="7">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Thông số nhận dạng &amp; MT6701"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="Auto Calib / Flash v4"/>
+            </Border>
+          </Grid>
+
+          <Border Classes="specTableFrame">
+            <StackPanel>
+              <Border Classes="specTableHeader" Padding="10,5">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0" Classes="label" Text="Thông số động cơ"/>
+                  <TextBlock Grid.Column="1" Classes="label" Text="Giá trị"/>
+                </Grid>
+              </Border>
+              <ItemsControl x:Name="CalibrationSpecList"
+                            ItemsSource="{Binding Utilities.TelemetryRows}"
+                            Focusable="False"
+                            IsHitTestVisible="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TelemetryRowItem">
+                    <Border Classes="specTableRow" Padding="10,5">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0"
+                                   FontSize="12"
+                                   Text="{Binding CalibParamName}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1"
+                                   Classes="monoXs"
+                                   Text="{Binding CalibValue}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Bottom Row: Polyphonic Motor Chime + Flash Sector 5 NVM & Position PID -->
+    <Grid Grid.Row="1" ColumnDefinitions="0.92*,1.28*" ColumnSpacing="10">
+      <!-- Left Utility Card: 3-Voice Polyphonic Motor Chime -->
+      <Border Grid.Column="0" Classes="card" Padding="12,10">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Nhạc khởi động 3 bè (Chime)"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="3-Voice Vd"/>
+            </Border>
+          </Grid>
+
+          <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="6">
+            <TextBlock Grid.Column="0" Classes="label" Text="Phát thử:" VerticalAlignment="Center"/>
+            <ComboBox x:Name="ChimeSongCombo"
+                      Grid.Column="1"
+                      ItemsSource="{Binding Utilities.ChimeSongs}"
+                      SelectedItem="{Binding Utilities.SelectedChimeSong}"
+                      HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="core:OptimizedPresets+ChimeSongChoice">
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button x:Name="PlayChimeButton"
+                    Grid.Column="2"
+                    Classes="primary"
+                    Content="Phát nhạc"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.PlayChimeCommand}"/>
+          </Grid>
+
+          <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="6">
+            <TextBlock Grid.Column="0" Classes="label" Text="Boot Song:" VerticalAlignment="Center"/>
+            <ComboBox x:Name="BootSongCombo"
+                      Grid.Column="1"
+                      ItemsSource="{Binding Utilities.BootSongChoices}"
+                      SelectedItem="{Binding Utilities.SelectedBootSong}"
+                      HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="core:OptimizedPresets+ChimeSongChoice">
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button x:Name="SaveBootSongButton"
+                    Grid.Column="2"
+                    Content="Lưu Boot"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.SaveBootSongCommand}"/>
+          </Grid>
+
+          <Border Classes="subSurface" Padding="8,5">
+            <TextBlock x:Name="ChimeStatusText"
+                       Classes="muted"
+                       Text="{Binding Utilities.ChimeStatusText}"
+                       TextTrimming="CharacterEllipsis"/>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Right Utility Card: Flash Sector 5 NVM + Position PID Bench Tuning -->
+      <Border Grid.Column="1" Classes="card" Padding="12,10">
+        <StackPanel Spacing="7">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Flash Sector 5 &amp; Position PID"/>
+            <Border x:Name="NvmStatusBadge"
+                    Grid.Column="1"
+                    Classes="pill"
+                    ctrl:StatusHelper.Tone="{Binding Utilities.NvmStatusTone}">
+              <TextBlock Text="{Binding Utilities.NvmStatusText}"/>
+            </Border>
+          </Grid>
+
+          <!-- Flash NVM & 0V ISR Bench Row -->
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+            <Button x:Name="NvmSaveButton"
+                    Grid.Column="0"
+                    Classes="primary"
+                    Content="Lưu Flash"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.SaveFlashCommand}"
+                    HorizontalAlignment="Stretch"/>
+            <Button x:Name="NvmLoadButton"
+                    Grid.Column="1"
+                    Content="Tải Flash"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.LoadFlashCommand}"
+                    HorizontalAlignment="Stretch"/>
+            <Button x:Name="NvmResetButton"
+                    Grid.Column="2"
+                    Classes="danger"
+                    Content="Reset NVM"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.ResetNvmCommand}"
+                    HorizontalAlignment="Stretch"/>
+            <Button x:Name="PerfBenchButton"
+                    Grid.Column="3"
+                    Classes="subtle"
+                    Content="Đo ISR 0V"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Utilities.RunPerfBenchCommand}"
+                    HorizontalAlignment="Stretch"/>
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,1"/>
+
+          <!-- Position PID 4-Parameter Tuning Row -->
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Classes="muted" Text="Kp (RPM/deg)"/>
+              <NumericUpDown x:Name="PosKpSpin"
+                             Value="{Binding Position.PosKpDeg}"
+                             Minimum="0" Maximum="50" Increment="0.5" FormatString="0.0"
+                             HorizontalAlignment="Stretch"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Classes="muted" Text="Ki (RPM/deg.s)"/>
+              <NumericUpDown x:Name="PosKiSpin"
+                             Value="{Binding Position.PosKiDegs}"
+                             Minimum="0" Maximum="50" Increment="1" FormatString="0.0"
+                             HorizontalAlignment="Stretch"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="2">
+              <TextBlock Classes="muted" Text="Kd (damper)"/>
+              <NumericUpDown x:Name="PosKdSpin"
+                             Value="{Binding Position.PosKdRatio}"
+                             Minimum="0" Maximum="1" Increment="0.05" FormatString="0.00"
+                             HorizontalAlignment="Stretch"/>
+            </StackPanel>
+            <StackPanel Grid.Column="3" Spacing="2">
+              <TextBlock Classes="muted" Text="Max RPM"/>
+              <NumericUpDown x:Name="PosMaxRpmSpin"
+                             Value="{Binding Position.PosMaxRpm}"
+                             Minimum="100" Maximum="6000" Increment="100" FormatString="N0"
+                             HorizontalAlignment="Stretch"/>
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+            <Button x:Name="ApplyPosPidButton"
+                    Grid.Column="0"
+                    Classes="primary"
+                    MinHeight="27"
+                    Padding="10,3"
+                    Content="Nạp PID vị trí"
+                    IsEnabled="{Binding IsConnected}"
+                    Command="{Binding Position.ApplyPosPidCommand}"/>
+            <Button x:Name="ResetPosPidButton"
+                    Grid.Column="1"
+                    Classes="subtle"
+                    Content="Mặc định v3.9"
+                    IsEnabled="{Binding IsConnected}"
+                    Command="{Binding Position.ResetPosPidDefaultsCommand}"/>
+            <TextBlock x:Name="UtilPerfText"
+                       Grid.Column="2"
+                       Classes="monoXs"
+                       Text="{Binding Utilities.PerfBenchText}"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

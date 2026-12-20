@@ -1,16 +1,16 @@
 {
-  "firmware": "3.9.0-foc-f401 (CCW Dial Swap + Persistent MT6701 Home Zero + 12V Polyphonic Boot Chime + Anti-Cogging)",
+  "firmware": "3.9.1-foc-f401 (CCW Dial + Persistent Home + 12V Boot Chime + Classic Voltage-Mode 6-Step)",
   "board": "blackpill_f401cc (STM32F401CCU6, 256 KB Flash, 64 KB SRAM)",
   "hardware": "ESC_BTL_01122026 (TIM1 16 kHz Center-Aligned SVPWM 1202ns DT + HW ADC1-DMA2_Stream0 + I2C1 PB6/PB7 MT6701)",
   "zephyr": "3.7.0",
   "transport": "USB-C CDC ACM only (physical UARTs disabled)",
-  "flash_bytes": 128772,
+  "flash_bytes": 128292,
   "code_partition_bytes": 131072,
-  "hex_records": 8061,
+  "hex_records": 8031,
   "sp": "0x2000B900",
-  "reset": "0x08014161",
-  "systick": "0x08015355",
-  "tim1_cc": "0x0801455D",
-  "dma2_s0": "0x0801455D",
-  "otg_fs": "0x0801455D"
+  "reset": "0x08013F81",
+  "systick": "0x08015175",
+  "tim1_cc": "0x0801437D",
+  "dma2_s0": "0x0801437D",
+  "otg_fs": "0x0801437D"
 }

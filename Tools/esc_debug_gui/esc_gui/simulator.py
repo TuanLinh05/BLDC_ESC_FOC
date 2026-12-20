@@ -769,7 +769,7 @@ class EscBoardSimulator:
 
         if cmd == "INFO":
             return wrap_frame(
-                f"OK,INFO,3.9.0-foc-sensorless-sim,{self.imax_ma},{self.vmin_mv},{self.vmax_mv},"
+                f"OK,INFO,3.9.1-foc-sensorless-sim,{self.imax_ma},{self.vmin_mv},{self.vmax_mv},"
                 f"{self.max_duty_pm},{int(self.calibrated)},"
                 f"{self.cal_zero_mv[0]},{self.cal_zero_mv[1]},{self.cal_zero_mv[2]},{self.cal_zero_mv[3]}"
             )

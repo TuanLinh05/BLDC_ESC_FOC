@@ -186,7 +186,7 @@ def test_simulator_safety_faults_shoot_through_watchdog_ocp():
 
     # 7. FOC v3.4 + v3.5 + v3.6 features: Hybrid (sensor=4), FOC_V4, FOC_V5, FOC_PERF, Coherent Scope, NVM, Position
     ok_in, tag_in, ex_in = parse_response(sim.handle_command(build_info()))
-    assert ok_in and tag_in == "INFO" and "3.9.0-foc-sensorless-sim" in ex_in[0]
+    assert ok_in and tag_in == "INFO" and "3.9.1-foc-sensorless-sim" in ex_in[0]
     assert parse_response(sim.handle_command(build_foc_v4(20, 45, 1020)))[0]
     assert parse_response(sim.handle_command(build_foc_v5(14, 850, True)))[0]
     assert sim.foc_par["dob_bw_hz"] == 20 and sim.foc_par["mod_max_pm"] == 1020
@@ -369,7 +369,7 @@ def test_simulator_foc_v3_ident_align_open_and_closed_rpm():
 
     # 7. FOC v3.4 + v3.5 + v3.6 features: Hybrid (sensor=4), FOC_V4, FOC_V5, FOC_PERF, Coherent Scope, NVM, Position
     ok_in, tag_in, ex_in = parse_response(sim.handle_command(build_info()))
-    assert ok_in and tag_in == "INFO" and "3.9.0-foc-sensorless-sim" in ex_in[0]
+    assert ok_in and tag_in == "INFO" and "3.9.1-foc-sensorless-sim" in ex_in[0]
     assert parse_response(sim.handle_command(build_foc_v4(20, 45, 1020)))[0]
     assert parse_response(sim.handle_command(build_foc_v5(14, 850, True)))[0]
     assert sim.foc_par["dob_bw_hz"] == 20 and sim.foc_par["mod_max_pm"] == 1020

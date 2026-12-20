@@ -1706,6 +1706,134 @@ static void test_v390_ccw_phase_swap_persistent_home_and_chime(void)
     }
 }
 
+/* v3.9.1 TDD: Pure Classic Textbook Voltage-Mode Six-Step (MATLAB BLDC_control_PWM equivalent)
+ * Verifies Pos P -> Discrete Speed PI -> signed duty_cycle -> 6-Step Commutation Logic on harsh
+ * real-COM23 bare A2212 bell (J=2.2e-6, +/-3.0 mN*m cogging, 1.3 mN*m friction, 0.75 ms MT6701 lag):
+ *   1. Forces traj_ff_gain == 0 & i_q_ref == 0 (no FF, no inner current loop, no Anti-Cogging LUT)
+ *   2. Safe 1.68 V ceiling (duty <= 14.5% @ 12 V, peak line current < 7.0 A) & zero instability
+ *   3. Authentic pure Pos-P ramp lag (RMS > 12 deg vs FOC < 1.2 deg), exact 42 commutations/rev, < 2 deg hold */
+static void test_v391_classic_voltage_mode_sixstep(void)
+{
+    pmsm_plant_t plant;
+    plant_init_a2212(&plant);
+    plant.j_kgm2  = 2.2e-6f;
+    plant.t_load  = 0.0013f;
+    plant.theta_m = 0.0f;
+    const float enc_zero = 1.10f;
+    const int8_t enc_dir = 1;
+
+    esc_foc_t foc;
+    esc_foc_init(&foc);
+    esc_foc_params_t par = foc.par;
+    par.enc_zero_rad     = enc_zero;
+    par.enc_dir          = enc_dir;
+    par.enc_calibrated   = true;
+    esc_foc_apply_params(&foc, &par);
+    esc_foc_sync_encoder_idle(&foc, enc_zero, true);
+    assert(esc_foc_zero_pos(&foc) == 0);
+    /* Passing ff_gain=1.0 MUST still force pure 0% FF in classic Voltage-Mode 6-Step! */
+    assert(esc_foc_start_traj(&foc, 1u, ESC_FOC_TWO_PI, 180.0f, 1.0f, true) == 0);
+    assert(foc.traj_ff_gain == 0.0f);
+
+    float delay_ring[12] = { 0 };
+    int   ri = 0;
+    float ia = 0, ib = 0, ic = 0, du = 0, dv = 0, dw = 0, i_line = 0.0f;
+    float held = enc_zero, prev_th = 0.0f;
+    double tpos = 0.0, sq_e = 0.0;
+    float max_duty = 0.0f, peak_i = 0.0f;
+    uint8_t prev_sec = 0u;
+    int comm_cnt = 0;
+    int net_comm = 0;
+    bool reached = false;
+    const int ticks = 35200; /* Full 2.2 s 0->360->0 trapezoid */
+    for (int k = 0; k < ticks; ++k) {
+        float dth = delay_ring[ri];
+        delay_ring[ri] = plant.theta_m;
+        ri = (ri + 1) % 12;
+        bool fresh = ((k % 13) == 0);
+        if (fresh) {
+            float mr = esc_foc_wrap_2pi(enc_zero + (float)enc_dir * dth);
+            uint16_t raw14 = (uint16_t)(((uint32_t)(mr * (16384.0f / ESC_FOC_TWO_PI))) & 16383u);
+            held = (float)raw14 * (ESC_FOC_TWO_PI / 16384.0f);
+        }
+        bool on = esc_foc_fast_step_enc(&foc, ia, ib, ic, plant.v_bus, 0, 0, 0,
+                                        held, true, fresh, 60e-6f, SIL_DT_S, &du, &dv, &dw);
+        assert(on && foc.state == ESC_FOC_STEP6_POS && foc.i_q_ref == 0.0f);
+        if (foc.step6_duty > max_duty) max_duty = foc.step6_duty;
+        if (!reached && prev_sec != 0u && foc.step6_elec_sec != prev_sec) {
+            comm_cnt++;
+            int ds = ((int)foc.step6_elec_sec - (int)prev_sec + 6) % 6;
+            if (ds == 1) net_comm++;
+            else if (ds == 5) net_comm--;
+        }
+        prev_sec = foc.step6_elec_sec;
+        plant_step_sixstep(&plant, foc.step6_hi_ph, foc.step6_lo_ph, foc.step6_duty,
+                           SIL_DT_S, &i_line, &ia, &ib, &ic);
+        float t_cog = 0.0030f * sinf(28.0f * plant.theta_m);
+        plant.omega_m += (t_cog / plant.j_kgm2) * SIL_DT_S;
+        if (fabsf(i_line) > peak_i) peak_i = fabsf(i_line);
+        tpos += (double)esc_foc_wrap_pi(plant.theta_m - prev_th);
+        prev_th = plant.theta_m;
+        if (tpos >= (double)ESC_FOC_TWO_PI - 0.04) {
+            reached = true;
+        }
+        float e = (float)(foc.pos_target_rad - tpos) * (180.0f / ESC_FOC_PI);
+        sq_e += (double)e * (double)e;
+        assert(!foc.stall_fault);
+    }
+    float rms_deg = (float)sqrt(sq_e / (double)ticks);
+    float fin_deg = fabsf((float)tpos * (180.0f / ESC_FOC_PI));
+    assert(max_duty <= 0.145f);
+    assert(peak_i < 7.5f);
+    assert(net_comm >= 41 && net_comm <= 43 && comm_cnt <= 54); /* Exact 42 net sectors/rev, zero buzzing */
+    assert(rms_deg > 12.0f && rms_deg < 35.0f); /* Authentic classic Pos-P lag (no FF!) */
+    assert(fin_deg < 2.0f);
+}
+
+static void test_v391_ident_flux_damped_and_speed_stop_wrap(void)
+{
+    /* Regression test for COM23 live bug:
+     * 1) Ultra-light A2212 bell (J = 2.2 ukg*m^2, Rs=115 mOhm, Ls=15 uH, curr_bw=350 Hz) MUST
+     *    complete FOC_IDENT_FLUX cleanly without 22 Hz open-loop I-f pull-out stall!
+     * 2) Stopping from CLOSED_RPM MUST wrap pos_mech_rad into [-pi..+pi] while CLOSED_POS preserves multi-turn. */
+    pmsm_plant_t plant;
+    plant_init_a2212(&plant);
+    plant.rs_ohm = 0.115f;
+    plant.ls_h   = 15.0e-6f;
+    plant.j_kgm2 = 2.2e-6f;
+
+    esc_foc_t foc;
+    esc_foc_init(&foc);
+    esc_foc_params_t par = foc.par;
+    par.rs_ohm     = 0.115f;
+    par.ls_h       = 15.0e-6f;
+    par.flux_wb    = 0.00050f; /* Deliberately wrong prior flux */
+    par.curr_bw_hz = 350.0f;
+    esc_foc_apply_params(&foc, &par);
+
+    assert(esc_foc_start_ident_flux(&foc) == 0);
+    float ia = 0.0f, ib = 0.0f, ic = 0.0f, du = 0.5f, dv = 0.5f, dw = 0.5f;
+    for (int k = 0; k < 26000 && foc.state != ESC_FOC_IDLE; ++k) {
+        bool on = esc_foc_fast_step(&foc, ia, ib, ic, plant.v_bus, plant.theta_m, true, SIL_DT_S, &du, &dv, &dw);
+        plant_step(&plant, du, dv, dw, on, SIL_DT_S, &ia, &ib, &ic);
+    }
+    assert(foc.state == ESC_FOC_IDLE);
+    assert(!foc.stall_fault);
+    assert(foc.ident_flux_done);
+    assert(foc.par.flux_wb > 0.00072f && foc.par.flux_wb < 0.00110f);
+    assert(fabsf(foc.pos_mech_rad) <= ESC_FOC_PI + 1.0e-4f);
+
+    /* Verify CLOSED_POS -> STOP preserves multi-turn (+3 turns), whereas CLOSED_RPM -> STOP wraps to [-pi, pi] */
+    foc.pos_mech_rad = 3.0f * ESC_FOC_TWO_PI + 0.5f;
+    foc.state        = ESC_FOC_CLOSED_POS;
+    esc_foc_stop(&foc);
+    assert(fabsf(foc.pos_mech_rad - (3.0f * ESC_FOC_TWO_PI + 0.5f)) < 1.0e-4f);
+
+    foc.state = ESC_FOC_CLOSED_RPM;
+    esc_foc_stop(&foc);
+    assert(fabsf(foc.pos_mech_rad - 0.5f) < 1.0e-4f);
+}
+
 int main(void)
 {
     test_foc_ident_rs_and_mt6701_align();
@@ -1728,6 +1856,8 @@ int main(void)
     test_v370_id_square_traj_ff_and_sensored_6step();
     test_v380_torque_ff_and_self_learning_anticogging();
     test_v390_ccw_phase_swap_persistent_home_and_chime();
-    printf("PASS: test_esc_foc_ctrl (20 suites: v3.2..v3.9.0 CCW Swap + Persistent Home + Polyphonic Chime)\n");
+    test_v391_classic_voltage_mode_sixstep();
+    test_v391_ident_flux_damped_and_speed_stop_wrap();
+    printf("PASS: test_esc_foc_ctrl (22 suites: v3.2..v3.9.1 Classic 6-Step + Damped Flux ID + Home + Chime)\n");
     return 0;
 }

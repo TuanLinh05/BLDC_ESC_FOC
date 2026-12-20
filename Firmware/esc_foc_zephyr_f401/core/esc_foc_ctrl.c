@@ -381,6 +381,14 @@ void esc_foc_stop(esc_foc_t *foc)
     if (foc == NULL) {
         return;
     }
+    esc_foc_state_t prev_st = foc->state;
+    if (prev_st == ESC_FOC_CLOSED_RPM || prev_st == ESC_FOC_CLOSED_IQ ||
+        prev_st == ESC_FOC_OPEN_VQ || prev_st == ESC_FOC_IDENT_FLUX ||
+        prev_st == ESC_FOC_IF_RAMP) {
+        /* Discard unbounded turns accumulated during continuous-spin modes while preserving
+         * exact shaft phase relative to Home 0 deg so entering Position mode never unwinds 50+ turns. */
+        foc->pos_mech_rad = esc_foc_wrap_pi(foc->pos_mech_rad);
+    }
     foc->state           = ESC_FOC_IDLE;
     foc->post_ramp_state = ESC_FOC_IDLE;
     foc->open_vq_v       = 0.0f;
@@ -717,11 +725,12 @@ int esc_foc_start_traj(esc_foc_t *foc, uint8_t type, float amp_rad, float param,
     }
     foc->pos_stall_time_s   = 0.0f;
     foc->pos_integrator_rpm = 0.0f;
+    foc->step6_i_int        = 0.0f;
     foc->traj_type          = type;
     foc->traj_start_rad     = foc->pos_mech_rad;
     foc->traj_amp_rad       = amp_rad;
     foc->traj_param         = param;
-    foc->traj_ff_gain       = esc_foc_clampf(ff_gain, 0.0f, 1.0f);
+    foc->traj_ff_gain       = use_step6 ? 0.0f : esc_foc_clampf(ff_gain, 0.0f, 1.0f);
     foc->traj_t_s           = 0.0f;
     foc->traj_vel_ref_rpm   = 0.0f;
     foc->traj_acc_ref_rpms  = 0.0f;
@@ -1210,9 +1219,20 @@ static ESC_NOINLINE bool step_ident_flux(esc_foc_t *foc, float v_bus, float dt_s
         }
     }
 
-    float iq_raw = (foc->state_time_s < FOC_FLUX_RAMP_END_S) ? 1.8f : 1.5f;
+    float iq_raw = (foc->state_time_s < FOC_FLUX_RAMP_END_S) ? 1.5f : 1.2f;
     float iq_cmd = fminf(iq_raw, 0.90f * foc->par.iq_max_a);
+    /* Cap current-loop BW to 60 Hz during open-loop I-f Flux ID so passive Rs electromagnetic
+     * damping stays intact and light-inertia rotors (A2212) never suffer 22 Hz mid-band stall! */
+    float saved_kp = foc->kp_dq;
+    float saved_ki = foc->ki_dq;
+    if (foc->par.curr_bw_hz > 60.0f) {
+        float bw_scale = 60.0f / foc->par.curr_bw_hz;
+        foc->kp_dq *= bw_scale;
+        foc->ki_dq *= bw_scale;
+    }
     run_current_pi_dq(foc, 0.0f, iq_cmd, v_bus, we, dt_s, false);
+    foc->kp_dq = saved_kp;
+    foc->ki_dq = saved_ki;
 
     if (foc->state_time_s >= FOC_FLUX_END_S) {
         if (foc->ident_flux_cnt > 200u) {
@@ -1881,8 +1901,10 @@ bool esc_foc_fast_step_enc(esc_foc_t *foc, float ia, float ib, float ic, float v
             return false;
         }
     } else if (foc->state == ESC_FOC_STEP6_POS) {
-        /* v3.7.0 Sensored 6-Step Trapezoidal Commutation (MT6701 -> 6 sectors x 7PP = 42/rev)
-         * Uses identical outer position/trajectory controller for apples-to-apples FOC comparison! */
+        /* v3.9.1 Classic Textbook Voltage-Mode Sensored 6-Step (matches MATLAB BLDC_control_PWM):
+         *   Pos Error -> Pos P -> vel_cmd -> Discrete Speed PI -> signed duty_cycle -> 6-Step Logic.
+         *   NO inner current loop, NO Velocity/Torque FF, NO Anti-Cogging LUT, NO BEMF FF!
+         *   Phase currents (ia, ib, ic) are measured strictly for hardware OCP & Scope plotting. */
         static const uint8_t k_s6_hi[6] = {
             ESC_PHASE_U, ESC_PHASE_V, ESC_PHASE_V, ESC_PHASE_W, ESC_PHASE_W, ESC_PHASE_U
         };
@@ -1900,38 +1922,45 @@ bool esc_foc_fast_step_enc(esc_foc_t *foc, float ia, float ib, float ic, float v
         foc->theta_e_rad  = foc->enc_pll.theta_rad;
         foc->omega_e_rads = (float)foc->par.pole_pairs * foc->enc_omega_m_fast;
         foc->rpm_est      = foc->enc_omega_m_fast * (60.0f / ESC_FOC_TWO_PI);
-        step_position_servo_fast(foc, v_bus, dt_s);
 
+        /* 1. Trajectory reference generator (updates pos_target_rad & traj_vel_ref_rpm for logging) */
+        eval_position_trajectory(foc, dt_s);
+
+        /* 2. Pure Position P -> Velocity command (no Velocity/Torque FF, no iq_lock) */
+        float err_deg = (foc->pos_target_rad - foc->pos_mech_rad) * (180.0f / ESC_FOC_PI);
+        float max_rpm = foc->par.pos_max_rpm;
+        float vel_cmd = esc_foc_clampf(foc->par.pos_kp_rpm_deg * err_deg, -max_rpm, max_rpm);
+        foc->target_rpm     = vel_cmd;
+        foc->rpm_cmd_ramped = vel_cmd;
+
+        /* 3. Classic Discrete Speed PI -> signed PWM duty_cycle (voltage-mode, safe 1.68 V ceiling) */
+        float err_rpm  = vel_cmd - foc->rpm_est;
+        float duty_lim = esc_foc_clampf(1.68f / v_bus, 0.05f, 0.20f); /* <= 14% @ 12 V (~6 A stall max) */
+        const float kp_d = 0.00045f; /* 0.045% duty / RPM (classic Speed PI, punches through 12N14P cogging) */
+        const float ki_d = 0.01500f; /* 1.50% duty / (RPM*s) -> 33 rad/s integral zero */
+        float u_unsat  = kp_d * err_rpm + foc->step6_i_int;
+        float u_duty   = esc_foc_clampf(u_unsat, -duty_lim, duty_lim);
+        bool  sat_hi   = (u_unsat >= duty_lim) && (err_rpm > 0.0f);
+        bool  sat_lo   = (u_unsat <= -duty_lim) && (err_rpm < 0.0f);
+        if (!sat_hi && !sat_lo) {
+            foc->step6_i_int = esc_foc_clampf(foc->step6_i_int + ki_d * err_rpm * dt_s,
+                                              -duty_lim, duty_lim);
+        }
+
+        /* 4. Electrical Sector (1..6, 42 commutations/rev @ 7PP) + Commutation Logic */
         esc_foc_sincos(foc->theta_e_rad, &sin_t, &cos_t);
         esc_foc_park(foc->i_alpha, foc->i_beta, sin_t, cos_t, &foc->i_d, &foc->i_q);
+        foc->i_d_ref = 0.0f;
+        foc->i_q_ref = 0.0f; /* Pure voltage-mode Six-Step has no current reference */
 
-        /* Electrical rotor sector 1..6 (monotonically advances 42 times per 360 deg mechanical rev) */
         uint8_t esec = (uint8_t)(esc_foc_wrap_2pi(foc->theta_e_rad) * (6.0f / ESC_FOC_TWO_PI));
         if (esec >= 6u) {
             esec = 5u;
         }
         foc->step6_elec_sec = (uint8_t)(esec + 1u);
 
-        float iq_lim = foc->par.iq_max_a;
-        float iq_cmd = esc_foc_clampf(foc->target_iq_a + lookup_cogging_ff_a(foc), -iq_lim, iq_lim);
-        if (v_bus > foc->par.vbus_regen_start_v) {
-            float diff_v = foc->par.vbus_regen_max_v - foc->par.vbus_regen_start_v;
-            float span   = (diff_v > 0.1f) ? diff_v : 0.1f;
-            float scale  = esc_foc_clampf((foc->par.vbus_regen_max_v - v_bus) / span, 0.0f, 1.0f);
-            if (foc->omega_e_rads > 0.0f && iq_cmd < -iq_lim * scale) {
-                iq_cmd = -iq_lim * scale;
-            } else if (foc->omega_e_rads < 0.0f && iq_cmd > iq_lim * scale) {
-                iq_cmd = iq_lim * scale;
-            }
-        }
-        foc->i_d_ref = 0.0f;
-        foc->i_q_ref = iq_cmd;
-
-        int8_t tq_sign = (iq_cmd >= 0.0f) ? 1 : -1;
-        if (tq_sign != foc->step6_tq_sign) {
-            foc->step6_tq_sign = tq_sign;
-            foc->step6_i_int   = 0.0f;
-        }
+        int8_t tq_sign = (u_duty >= 0.0f) ? 1 : -1;
+        foc->step6_tq_sign = tq_sign;
         float th_vec = esc_foc_wrap_2pi(foc->theta_e_rad + (float)tq_sign * ESC_FOC_HALF_PI);
         uint8_t vsec = (uint8_t)(th_vec * (6.0f / ESC_FOC_TWO_PI));
         if (vsec >= 6u) {
@@ -1941,29 +1970,9 @@ bool esc_foc_fast_step_enc(esc_foc_t *foc, float ia, float ib, float ic, float v
         uint8_t lo_ph = k_s6_lo[vsec];
         foc->step6_hi_ph = hi_ph;
         foc->step6_lo_ph = lo_ph;
+        foc->step6_duty  = fabsf(u_duty);
 
-        /* Active 2-phase series current PI (R_ll = 2*Rs, L_ll = 2*Ls; inline INA240 sensors) */
-        float iph[3]     = { ia, ib, ic };
-        float i_line     = 0.5f * (iph[hi_ph] - iph[lo_ph]);
-        float i_line_ref = fabsf(iq_cmd) * ESC_FOC_SQRT3_OVER_2;
-        float err_i      = i_line_ref - i_line;
-        float bemf_sign  = (iq_cmd * foc->omega_e_rads >= 0.0f) ? 1.0f : -1.0f;
-        float v_ff       = 2.0f * foc->par.rs_ohm * i_line_ref +
-                           bemf_sign * 1.654f * fabsf(foc->omega_e_rads) * foc->par.flux_wb;
-        float v_lim      = 0.85f * v_bus;
-        float kp_6       = 1.8f * foc->kp_dq;
-        float ki_6       = 1.8f * foc->ki_dq;
-        float v_unsat    = v_ff + kp_6 * err_i + foc->step6_i_int;
-        float v_cmd      = esc_foc_clampf(v_unsat, 0.0f, v_lim);
-        bool  sat_hi     = (v_unsat >= v_lim) && (err_i > 0.0f);
-        bool  sat_lo     = (v_unsat <= 0.0f) && (err_i < 0.0f);
-        if (!sat_hi && !sat_lo) {
-            foc->step6_i_int = esc_foc_clampf(foc->step6_i_int + ki_6 * err_i * dt_s,
-                                              -0.5f * v_bus, v_lim);
-        }
-        foc->step6_duty = esc_foc_clampf(v_cmd / v_bus, 0.0f, 0.85f);
-
-        /* Pack active bridge (hi*10+lo) into vd_mv and duty (0..850 pm) into vq_mv for Scope */
+        /* Pack active bridge (hi*10+lo) into vd_mv and duty (0..200 pm) into vq_mv for Scope */
         foc->v_d = (float)(hi_ph * 10u + lo_ph) * 0.001f;
         foc->v_q = foc->step6_duty;
 

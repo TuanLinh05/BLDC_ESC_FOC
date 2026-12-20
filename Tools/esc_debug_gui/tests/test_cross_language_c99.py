@@ -615,7 +615,7 @@ def test_python_gui_foc_v3_interoperates_with_real_c99_core():
         assert len(lines) == 51
 
         ok_i, tag_i, extra_i = parse_response(lines[0])
-        assert ok_i and tag_i == "INFO" and "3.9.0-foc-f401" in extra_i[0]
+        assert ok_i and tag_i == "INFO" and "3.9.1-foc-f401" in extra_i[0]
         assert parse_response(lines[1])[:2] == (True, "FOC_CFG")
         assert parse_response(lines[2])[:2] == (True, "FOC_PI")
         assert parse_response(lines[3])[:2] == (True, "FOC_ADV")

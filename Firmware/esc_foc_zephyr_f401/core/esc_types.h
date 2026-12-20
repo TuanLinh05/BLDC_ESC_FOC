@@ -9,11 +9,11 @@ extern "C" {
 #endif
 
 /* ============================================================================
- * ESC_BTL_01122026 FOC Firmware v3.9 (STM32F401CCU6, Zephyr 3.7.0)
- * CCW Dial Alignment, Persistent MT6701 Home Zero, 12V Polyphonic Boot Chime
+ * ESC_BTL_01122026 FOC Firmware v3.9.1 (STM32F401CCU6, Zephyr 3.7.0)
+ * CCW Dial, Persistent Home, 12V Boot Chime & Classic Voltage-Mode Six-Step
  * ============================================================================ */
 
-#define ESC_FW_VERSION_STR          "3.9.0-foc-f401"
+#define ESC_FW_VERSION_STR          "3.9.1-foc-f401"
 #define ESC_SYSCLK_HZ               84000000u
 #define ESC_ADC_NUM_CH              8u
 #define ESC_ADC_MAX_RAW             4095u

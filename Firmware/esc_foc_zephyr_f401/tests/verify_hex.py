@@ -66,7 +66,7 @@ def main() -> int:
         return 1
 
     info = {
-        "firmware": "3.9.0-foc-f401 (CCW Dial Swap + Persistent MT6701 Home Zero + 12V Polyphonic Boot Chime + Anti-Cogging)",
+        "firmware": "3.9.1-foc-f401 (CCW Dial + Persistent Home + 12V Boot Chime + Classic Voltage-Mode 6-Step)",
         "board": "blackpill_f401cc (STM32F401CCU6, 256 KB Flash, 64 KB SRAM)",
         "hardware": "ESC_BTL_01122026 (TIM1 16 kHz Center-Aligned SVPWM 1202ns DT + HW ADC1-DMA2_Stream0 + I2C1 PB6/PB7 MT6701)",
         "zephyr": "3.7.0",

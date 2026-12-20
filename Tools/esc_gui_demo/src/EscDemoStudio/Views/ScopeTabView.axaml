@@ -1,0 +1,190 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EscDemoStudio.ViewModels"
+             xmlns:ctrl="using:EscDemoStudio.Controls"
+             x:Class="EscDemoStudio.Views.ScopeTabView"
+             x:DataType="vm:MainViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="8" Margin="0,8,0,0">
+    <!-- Top Compact 2-Row Scope Mode & Telemetry Summary Bar -->
+    <Border Grid.Row="0" Classes="card" Padding="10,7">
+      <StackPanel Spacing="6">
+        <!-- Row 1: Mode Switcher + Capture Controls -->
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <Button x:Name="ScopeMode3PhButton"
+                    Classes="segment"
+                    Classes.active="{Binding Scope.IsThreePhaseMode}"
+                    Padding="9,4"
+                    Content="3 pha &amp; FFT"
+                    Command="{Binding Scope.SelectScopeModeCommand}"
+                    CommandParameter="3ph"/>
+            <Button x:Name="ScopeModeIdStepButton"
+                    Classes="segment"
+                    Classes.active="{Binding Scope.IsIdStepMode}"
+                    Padding="9,4"
+                    Content="Bước dòng Id"
+                    Command="{Binding Scope.SelectScopeModeCommand}"
+                    CommandParameter="idstep"/>
+
+            <Border Width="1" Height="22" Background="{DynamicResource BorderBrush}" Margin="3,0"/>
+
+            <!-- 3-Phase Scope Controls -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="5"
+                        IsVisible="{Binding Scope.IsThreePhaseMode}"
+                        VerticalAlignment="Center">
+              <ComboBox x:Name="ScopeDecimCombo"
+                        ItemsSource="{Binding Scope.DecimChoices}"
+                        SelectedItem="{Binding Scope.SelectedDecim}"
+                        Width="84">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ScopeDecimChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+
+              <ComboBox x:Name="ScopeTrigCombo"
+                        ItemsSource="{Binding Scope.TrigChoices}"
+                        SelectedItem="{Binding Scope.SelectedTrig}"
+                        Width="92">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ScopeTrigChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+
+              <ComboBox x:Name="ScopeAvgCombo"
+                        ItemsSource="{Binding Scope.AvgChoices}"
+                        SelectedItem="{Binding Scope.SelectedAvg}"
+                        Width="78"
+                        ToolTip.Tip="Trung bình đồng pha THETA0 để tăng SNR">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ScopeAvgChoice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+
+              <Button x:Name="CaptureScopeButton"
+                      Classes="primary"
+                      Padding="10,5"
+                      Content="Chụp 16 kHz"
+                      IsEnabled="{Binding IsConnected}"
+                      Command="{Binding Scope.CaptureScopeCommand}"/>
+            </StackPanel>
+
+            <!-- Id Square-Wave Step Benchmark Controls -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="5"
+                        IsVisible="{Binding Scope.IsIdStepMode}"
+                        VerticalAlignment="Center">
+              <TextBlock Classes="label" Text="Biên độ (mA):" VerticalAlignment="Center"/>
+              <NumericUpDown x:Name="IdStepAmpSpin"
+                             Value="{Binding Scope.IdStepAmpMa}"
+                             Minimum="100"
+                             Maximum="4000"
+                             Increment="100"
+                             FormatString="N0"
+                             Width="124"/>
+
+              <TextBlock Classes="label" Text="Tần số (Hz):" VerticalAlignment="Center"/>
+              <NumericUpDown x:Name="IdStepFreqSpin"
+                             Value="{Binding Scope.IdStepFreqHz}"
+                             Minimum="5"
+                             Maximum="500"
+                             Increment="10"
+                             FormatString="N0"
+                             Width="116"/>
+
+              <Button x:Name="RunIdStepButton"
+                      Classes="primary"
+                      Padding="10,5"
+                      Content="Chạy bước Id"
+                      IsEnabled="{Binding CanRunCalibOrDrive}"
+                      Command="{Binding Scope.RunIdStepBenchmarkCommand}"/>
+            </StackPanel>
+          </StackPanel>
+
+          <Border Grid.Column="1"/>
+
+          <Border x:Name="ScopeStatusBadge"
+                  Grid.Column="2"
+                  Classes="pill"
+                  ctrl:StatusHelper.Tone="{Binding Scope.ScopeStatusTone}">
+            <TextBlock Text="{Binding Scope.ScopeStatusText}"/>
+          </Border>
+        </Grid>
+
+        <!-- Row 2: THD / Id Step Metrics + ISR Timing Pill -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock x:Name="ScopeSummaryText"
+                     Grid.Column="0"
+                     Classes="monoXs"
+                     Text="{Binding Scope.SummaryMetricsText}"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"/>
+          <Border Grid.Column="1" Classes="pill">
+            <TextBlock x:Name="IsrPerfText" Text="{Binding Scope.IsrPerfText}"/>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Bottom 2x2 Separated Scope Plots -->
+    <Grid Grid.Row="1"
+          ColumnDefinitions="*,*"
+          RowDefinitions="*,*"
+          ColumnSpacing="10"
+          RowSpacing="10">
+      <Border Grid.Row="0" Grid.Column="0" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="{Binding Scope.Plot1Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Scope.Plot1Badge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Scope.Plot1}"/>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="0" Grid.Column="1" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="{Binding Scope.Plot2Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Scope.Plot2Badge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Scope.Plot2}"/>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="{Binding Scope.Plot3Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Scope.Plot3Badge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Scope.Plot3}"/>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Grid.Column="1" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="{Binding Scope.Plot4Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Scope.Plot4Badge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Scope.Plot4}"/>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

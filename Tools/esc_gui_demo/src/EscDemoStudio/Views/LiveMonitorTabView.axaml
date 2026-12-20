@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EscDemoStudio.ViewModels"
+             xmlns:ctrl="using:EscDemoStudio.Controls"
+             x:Class="EscDemoStudio.Views.LiveMonitorTabView"
+             x:DataType="vm:MainViewModel">
+  <Grid ColumnDefinitions="*,*"
+        RowDefinitions="*,*"
+        ColumnSpacing="10"
+        RowSpacing="10"
+        Margin="0,8,0,0">
+
+    <!-- Plot 1: Speed -->
+    <Border Grid.Row="0" Grid.Column="0" Classes="card" Padding="10,8">
+      <Grid RowDefinitions="Auto,*" RowSpacing="4">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0" Classes="h2" Text="Tốc độ động cơ (RPM)" VerticalAlignment="Center"/>
+          <Border Grid.Column="1" Classes="pill">
+            <TextBlock Text="{Binding SpeedBadge}"/>
+          </Border>
+        </Grid>
+        <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding SpeedPlot}"/>
+      </Grid>
+    </Border>
+
+    <!-- Plot 2: Total Bus Current -->
+    <Border Grid.Row="0" Grid.Column="1" Classes="card" Padding="10,8">
+      <Grid RowDefinitions="Auto,*" RowSpacing="4">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0" Classes="h2" Text="Dòng điện nguồn I_Total (A)" VerticalAlignment="Center"/>
+          <Border Grid.Column="1" Classes="pill">
+            <TextBlock Text="{Binding ItotBadge}"/>
+          </Border>
+        </Grid>
+        <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding ItotPlot}"/>
+      </Grid>
+    </Border>
+
+    <!-- Plot 3: Bus Voltage -->
+    <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="10,8">
+      <Grid RowDefinitions="Auto,*" RowSpacing="4">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0" Classes="h2" Text="Điện áp nguồn Bus V_bus (V)" VerticalAlignment="Center"/>
+          <Border Grid.Column="1" Classes="pill">
+            <TextBlock Text="{Binding VbusBadge}"/>
+          </Border>
+        </Grid>
+        <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding VbusPlot}"/>
+      </Grid>
+    </Border>
+
+    <!-- Plot 4: Iq Actual vs Reference -->
+    <Border Grid.Row="1" Grid.Column="1" Classes="card" Padding="10,8">
+      <Grid RowDefinitions="Auto,*" RowSpacing="4">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0" Classes="h2" Text="Dòng mô-men Iq thực &amp; đặt (A)" VerticalAlignment="Center"/>
+          <Border Grid.Column="1" Classes="pill">
+            <TextBlock Text="{Binding EffortBadge}"/>
+          </Border>
+        </Grid>
+        <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding EffortPlot}"/>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

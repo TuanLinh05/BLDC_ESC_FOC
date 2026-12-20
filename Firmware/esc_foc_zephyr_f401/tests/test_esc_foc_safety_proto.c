@@ -54,10 +54,10 @@ static void test_foc_protocol_and_safety(void)
     char resp[200];
     char payload[200];
 
-    /* INFO returns 3.9.0-foc-f401 */
+    /* INFO returns 3.9.1-foc-f401 */
     make_cmd("INFO", cmd, sizeof(cmd));
     assert(esc_proto_handle_line(cmd, &sm, &meas, &cal, 10u, &hooks, resp, sizeof(resp)) > 0u);
-    assert(strstr(resp, "3.9.0-foc-f401") != NULL);
+    assert(strstr(resp, "3.9.1-foc-f401") != NULL);
 
     /* ENC_INFO queries MT6701 status cleanly */
     make_cmd("ENC_INFO", cmd, sizeof(cmd));

@@ -1,10 +1,10 @@
-"""Live Hardware Benchmark & Report Plotter for FOC v3.7.0 (Trap + Sin FF0/FF100, Id 100Hz, Sensored 6-Step 42/rev).
+"""Live Hardware Benchmark & Report Plotter for FOC v3.9.1 (Trap + Sin FF0/FF100, Id 100Hz, Classic Voltage-Mode 6-Step 42/rev).
 
-Captures 100% real hardware data from COM23 (ESC_BTL_01122026 running v3.7.0-foc-f401):
+Captures 100% real hardware data from COM23 (ESC_BTL_01122026 running v3.9.1-foc-f401):
   - FOC-1:  100 Hz d-axis square wave (0 <-> +1.5 A) @ 16 kHz FOC_CAP
-  - FOC-2A/B: Trapezoid 0->360->0 (180 RPM) FF=0% vs FF=100% (100 Hz macro + 2 kHz Ia/Ib/Ic)
-  - FOC-3A/B: Sinusoid upgrade 0.5 Hz 0<->360 FF=0% vs FF=100% (100 Hz macro + 2 kHz Ia/Ib/Ic)
-  - 6STEP-1/2: Sensored 6-Step Trapezoid 0->360->0 (1 kHz 512 ms full-rev 42-commutation + 4 kHz zoom + 100 Hz macro)
+  - FOC-2A/B: Trapezoid 0->360->0 (180 RPM) FF=0% vs FF=100% (+Anti-Cogging) (100 Hz macro + 2 kHz Ia/Ib/Ic)
+  - FOC-3A/B: Sinusoid upgrade 0.5 Hz 0<->360 FF=0% vs FF=100% (+Anti-Cogging) (100 Hz macro + 2 kHz Ia/Ib/Ic)
+  - 6STEP-1/2: Classic Voltage-Mode 6-Step (Pos P -> Speed PI -> Duty, no FF, no current PI, no LUT) (1 kHz 512 ms + 4 kHz zoom + 100 Hz macro)
 """
 from __future__ import annotations
 
@@ -389,19 +389,19 @@ def run_capture_all() -> dict:
             link.cmd("FOC_COG_EN,1", "OK,FOC_COG_EN")
         summary["foc_sin_ff100"] = run_traj_case("03b_foc_sin_ff100", "FOC_TRAJ,2,360000,500,100", 2, 0.5, 4.15, 0.45, 8)
 
-        # ---- 4A. Sensored Six-Step Trapezoid 0->360->0 (full 0..360 1 kHz 512 ms scope for ALL 42 commutations!) ----
-        summary["sixstep_trap_ff100"] = run_traj_case("04_sixstep_trap_ff100", "STEP6_TRAJ,1,360000,180,100", 1, 180.0, 2.25, 0.0, 16)
+        # ---- 4A. Classic Voltage-Mode Six-Step Trapezoid 0->360->0 (Pos P -> Speed PI -> Duty, ff=0) ----
+        summary["sixstep_trap_ff100"] = run_traj_case("04_sixstep_trap_ff100", "STEP6_TRAJ,1,360000,180,0", 1, 180.0, 2.35, 0.04, 16)
 
-        # ---- 4B. Sensored Six-Step 4 kHz ultra-crisp cruise zoom (128 ms = ~2.7 elec cycles = 16 commutations!) ----
-        print("\n[04b_sixstep_zoom_4khz] Capturing 4 kHz zoomed Six-Step PWM & Ia/Ib/Ic during 180 RPM cruise...")
+        # ---- 4B. Classic Voltage-Mode Six-Step 4 kHz ultra-crisp cruise zoom (128 ms during 180 RPM cruise) ----
+        print("\n[04b_sixstep_zoom_4khz] Capturing 4 kHz zoomed Classic Six-Step PWM & Ia/Ib/Ic during 180 RPM cruise...")
         link.cmd("STOP", "OK,STOP")
         link.poll(0.10)
         link.cmd("FOC_POS_ZERO", "OK,FOC_POS_ZERO")
         t0 = time.monotonic()
-        link.cmd("STEP6_TRAJ,1,360000,180,100", "OK,STEP6_TRAJ")
+        link.cmd("STEP6_TRAJ,1,360000,180,0", "OK,STEP6_TRAJ")
         cap_armed = False
-        while time.monotonic() - t0 < 0.42:
-            if not cap_armed and (time.monotonic() - t0) >= 0.14:
+        while time.monotonic() - t0 < 0.46:
+            if not cap_armed and (time.monotonic() - t0) >= 0.16:
                 link.cmd("FOC_CAP,4,0", "OK,FOC_CAP")  # 4 kHz, 128 ms window right in 180 RPM cruise!
                 cap_armed = True
             link.poll(0.02)
@@ -665,7 +665,7 @@ def plot_sixstep_all() -> None:
     # ---- Plot B: Six-Step 6-panel standard response ----
     fig, axes = plt.subplots(3, 2, figsize=(12.6, 8.8), dpi=180)
     fig.suptitle(
-        "6STEP-2 — Đáp ứng Quỹ đạo Hình thang Six-Step Sensored (MT6701, 0° → 360° → 0°, Đo thật COM23)",
+        "6STEP-2 — Quỹ đạo Hình thang Six-Step Cổ điển (Pos P → Speed PI → Duty, MT6701, Đo thật COM23)",
         fontsize=11.3, fontweight="bold", y=0.985,
     )
     axes[0, 0].plot(t, pref, "--", color="#333", lw=1.6, label="θ_ref")
@@ -733,8 +733,8 @@ def plot_foc_vs_sixstep() -> None:
 
     fig, axes = plt.subplots(2, 2, figsize=(12.4, 7.0), dpi=180)
     fig.suptitle(
-        "SO SÁNH TRỰC TIẾP: FOC (SVPWM Sin, FF=100%) vs Six-Step (120° Hình thang, FF=100%) — Đo thật COM23",
-        fontsize=11.1, fontweight="bold", y=0.98,
+        "SO SÁNH TRỰC TIẾP: FOC (SVPWM + FF=100% + LUT) vs Six-Step Cổ điển (Pos P → Speed PI → Duty) — Đo thật COM23",
+        fontsize=10.9, fontweight="bold", y=0.98,
     )
     axes[0, 0].plot(ts, es, color="#ff7f0e", lw=1.7, label=f"Six-Step (RMS={np.sqrt(np.mean(es**2)):.2f}°)")
     axes[0, 0].plot(tf, ef, color="#1f77b4", lw=1.9, label=f"FOC (RMS={np.sqrt(np.mean(ef**2)):.2f}°)")

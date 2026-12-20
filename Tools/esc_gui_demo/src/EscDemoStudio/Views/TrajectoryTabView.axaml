@@ -1,0 +1,295 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EscDemoStudio.ViewModels"
+             xmlns:core="using:EscDemoStudio.Core"
+             xmlns:ctrl="using:EscDemoStudio.Controls"
+             x:Class="EscDemoStudio.Views.TrajectoryTabView"
+             x:DataType="vm:MainViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="8" Margin="0,8,0,0">
+    <!-- Top Compact 2-Row Trajectory + Anti-Cogging Control Bar -->
+    <Border Grid.Row="0" Classes="card" Padding="10,7">
+      <StackPanel Spacing="6">
+        <!-- Row 1: FOC vs 6-Step Trajectory Command Controls -->
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <Button x:Name="TrajFocButton"
+                    Classes="segment"
+                    Classes.active="{Binding Trajectory.IsFocTrajSelected}"
+                    Padding="9,4"
+                    Content="FOC"
+                    Command="{Binding Trajectory.SelectTrajAlgoCommand}"
+                    CommandParameter="foc"/>
+            <Button x:Name="TrajStep6Button"
+                    Classes="segment"
+                    Classes.active="{Binding Trajectory.IsStep6TrajSelected}"
+                    Padding="9,4"
+                    Content="6-Step"
+                    Command="{Binding Trajectory.SelectTrajAlgoCommand}"
+                    CommandParameter="step6"/>
+
+            <Border Width="1" Height="22" Background="{DynamicResource BorderBrush}" Margin="2,0"/>
+
+            <ComboBox x:Name="TrajProfileCombo"
+                      ItemsSource="{Binding Trajectory.ProfileChoices}"
+                      SelectedItem="{Binding Trajectory.SelectedProfile}"
+                      Width="136">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="core:OptimizedPresets+TrajectoryProfileChoice">
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <TextBlock Classes="label" Text="Góc:" VerticalAlignment="Center" Margin="2,0,0,0"/>
+            <NumericUpDown x:Name="TrajAmpSpin"
+                           Value="{Binding Trajectory.AmplitudeDeg}"
+                           Minimum="-36000"
+                           Maximum="36000"
+                           Increment="90"
+                           FormatString="N0"
+                           Width="116"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Trajectory.IsTrapezoidSelected}">
+              <TextBlock Classes="label" Text="RPM:" VerticalAlignment="Center"/>
+              <NumericUpDown x:Name="TrajRpmSpin"
+                             Value="{Binding Trajectory.CruiseRpm}"
+                             Minimum="30"
+                             Maximum="6000"
+                             Increment="30"
+                             FormatString="N0"
+                             Width="112"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Trajectory.IsSinusoidSelected}">
+              <TextBlock Classes="label" Text="Hz:" VerticalAlignment="Center"/>
+              <NumericUpDown x:Name="TrajFreqSpin"
+                             Value="{Binding Trajectory.SineFreqHz}"
+                             Minimum="0.1"
+                             Maximum="3.0"
+                             Increment="0.1"
+                             FormatString="0.00"
+                             Width="112"/>
+            </StackPanel>
+
+            <Button x:Name="TrajFf0Button"
+                    Classes="segment"
+                    Classes.active="{Binding Trajectory.IsFocFf0Active}"
+                    Padding="7,4"
+                    Content="FF 0%"
+                    IsEnabled="{Binding Trajectory.IsFocTrajSelected}"
+                    ToolTip.Tip="Feed-Forward chỉ dùng cho FOC; 6-Step dùng thuần Pos P -> Speed PI -> Duty"
+                    Command="{Binding Trajectory.SelectFfCommand}"
+                    CommandParameter="0"/>
+            <Button x:Name="TrajFf100Button"
+                    Classes="segment"
+                    Classes.active="{Binding Trajectory.IsFocFf100Active}"
+                    Padding="7,4"
+                    Content="FF 100%"
+                    IsEnabled="{Binding Trajectory.IsFocTrajSelected}"
+                    ToolTip.Tip="Feed-Forward chỉ dùng cho FOC; 6-Step dùng thuần Pos P -> Speed PI -> Duty"
+                    Command="{Binding Trajectory.SelectFfCommand}"
+                    CommandParameter="100"/>
+          </StackPanel>
+
+          <Border Grid.Column="1"/>
+
+          <Button x:Name="RunTrajButton"
+                  Grid.Column="2"
+                  Classes="primary"
+                  Padding="12,5"
+                  Content="Chạy quỹ đạo"
+                  IsEnabled="{Binding CanRunCalibOrDrive}"
+                  Command="{Binding Trajectory.RunTrajectoryCommand}"/>
+        </Grid>
+
+        <!-- Row 2: Anti-Cogging 256-Bin Self-Learning & Live TRJ Metrics -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <Button x:Name="LearnCoggingButton"
+                    Classes="subtle"
+                    Content="Học Cogging (8.75s)"
+                    IsEnabled="{Binding CanRunCalibOrDrive}"
+                    Command="{Binding Trajectory.StartCoggingCalibCommand}"/>
+            <Button x:Name="ToggleCoggingButton"
+                    Classes="segment"
+                    Classes.successActive="{Binding Trajectory.IsCoggingEnabled}"
+                    MinHeight="27"
+                    Padding="8,3"
+                    FontSize="11"
+                    Content="{Binding Trajectory.CoggingToggleText}"
+                    IsEnabled="{Binding Trajectory.IsCoggingValid}"
+                    Command="{Binding Trajectory.ToggleCoggingCompCommand}"/>
+            <Button x:Name="ReadCoggingButton"
+                    Classes="subtle"
+                    Content="Đọc 256 bin"
+                    IsEnabled="{Binding Trajectory.IsCoggingValid}"
+                    Command="{Binding Trajectory.ReadCoggingMapCommand}"/>
+            <Border x:Name="CoggingStatusBadge"
+                    Classes="pill"
+                    ctrl:StatusHelper.Tone="{Binding Trajectory.CoggingStatusTone}">
+              <TextBlock Text="{Binding Trajectory.CoggingStatusText}"/>
+            </Border>
+          </StackPanel>
+
+          <TextBlock x:Name="TrajMetricsText"
+                     Grid.Column="1"
+                     Classes="monoXs"
+                     Text="{Binding Trajectory.MetricsSummaryText}"
+                     HorizontalAlignment="Right"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Bottom 2x2 Grid: Position, Error, Velocity, and Effort / Cogging Map / A/B Compare -->
+    <Grid Grid.Row="1"
+          ColumnDefinitions="*,*"
+          RowDefinitions="*,*"
+          ColumnSpacing="10"
+          RowSpacing="10">
+      <!-- Plot 1: Trajectory Position -->
+      <Border Grid.Row="0" Grid.Column="0" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Vị trí quỹ đạo 200 Hz (deg)" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Trajectory.TrajPosBadge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Trajectory.TrajPosPlot}"/>
+        </Grid>
+      </Border>
+
+      <!-- Plot 2: Trajectory Tracking Error -->
+      <Border Grid.Row="0" Grid.Column="1" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Sai số bám quỹ đạo e_theta (deg)" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Trajectory.TrajErrBadge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Trajectory.TrajErrPlot}"/>
+        </Grid>
+      </Border>
+
+      <!-- Plot 3: Trajectory Velocity -->
+      <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="4">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="h2" Text="Vận tốc thực &amp; đặt (RPM)" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Classes="pill">
+              <TextBlock Text="{Binding Trajectory.TrajVelBadge}"/>
+            </Border>
+          </Grid>
+          <ctrl:SeparatedPlotControl Grid.Row="1" Series="{Binding Trajectory.TrajVelPlot}"/>
+        </Grid>
+      </Border>
+
+      <!-- Quadrant 4: Multi-View Effort / 256-Bin Cogging Map / A/B Benchmark Table -->
+      <Border Grid.Row="1" Grid.Column="1" Classes="card" Padding="10,8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="5">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+              <Button x:Name="TrajViewEffortBtn"
+                      Classes="segment"
+                      Classes.active="{Binding Trajectory.IsIqViewSelected}"
+                      MinHeight="24"
+                      Padding="7,2"
+                      FontSize="11"
+                      Content="Iq / Duty"
+                      Command="{Binding Trajectory.SelectBottomRightModeCommand}"
+                      CommandParameter="0"/>
+              <Button x:Name="TrajViewCogMapBtn"
+                      Classes="segment"
+                      Classes.active="{Binding Trajectory.IsCogMapViewSelected}"
+                      MinHeight="24"
+                      Padding="7,2"
+                      FontSize="11"
+                      Content="Bản đồ LUT"
+                      Command="{Binding Trajectory.SelectBottomRightModeCommand}"
+                      CommandParameter="1"/>
+              <Button x:Name="TrajViewCompareBtn"
+                      Classes="segment"
+                      Classes.active="{Binding Trajectory.IsCompareViewSelected}"
+                      MinHeight="24"
+                      Padding="7,2"
+                      FontSize="11"
+                      Content="So sánh A/B"
+                      Command="{Binding Trajectory.SelectBottomRightModeCommand}"
+                      CommandParameter="2"/>
+            </StackPanel>
+
+            <Border Grid.Column="1"/>
+
+            <Border Grid.Column="2"
+                    Classes="pill"
+                    IsVisible="{Binding Trajectory.IsIqViewSelected}">
+              <TextBlock Text="{Binding Trajectory.TrajEffortBadge}"/>
+            </Border>
+            <Button Grid.Column="2"
+                    Classes="subtle"
+                    MinHeight="22"
+                    Padding="7,1"
+                    Content="Xóa bảng"
+                    IsVisible="{Binding Trajectory.IsCompareViewSelected}"
+                    Command="{Binding Trajectory.ClearComparisonCommand}"/>
+          </Grid>
+
+          <!-- Mode 0: Effort Plot (Iq or 6-Step Duty) -->
+          <ctrl:SeparatedPlotControl Grid.Row="1"
+                                     IsVisible="{Binding Trajectory.IsIqViewSelected}"
+                                     Series="{Binding Trajectory.TrajEffortPlot}"/>
+
+          <!-- Mode 1: 256-Bin Spatial Cogging LUT + Harmonic Decomposition -->
+          <Grid Grid.Row="1"
+                RowDefinitions="*,Auto"
+                RowSpacing="3"
+                IsVisible="{Binding Trajectory.IsCogMapViewSelected}">
+            <ctrl:SeparatedPlotControl Grid.Row="0" Series="{Binding Trajectory.CoggingMapPlot}"/>
+            <TextBlock x:Name="CoggingHarmonicsText"
+                       Grid.Row="1"
+                       Classes="monoXs"
+                       Text="{Binding Trajectory.CoggingHarmonicsText}"
+                       TextTrimming="CharacterEllipsis"/>
+          </Grid>
+
+          <!-- Mode 2: Non-Selectable A/B Benchmark Table -->
+          <Border Grid.Row="1"
+                  Classes="specTableFrame"
+                  IsVisible="{Binding Trajectory.IsCompareViewSelected}">
+            <Grid RowDefinitions="Auto,*">
+              <Border Grid.Row="0" Classes="specTableHeader" Padding="8,5">
+                <Grid ColumnDefinitions="1.35*,0.8*,0.8*,1*" ColumnSpacing="6">
+                  <TextBlock Grid.Column="0" Classes="label" FontSize="11" Text="Kịch bản"/>
+                  <TextBlock Grid.Column="1" Classes="label" FontSize="11" Text="RMS e_th" HorizontalAlignment="Right"/>
+                  <TextBlock Grid.Column="2" Classes="label" FontSize="11" Text="Max e_th" HorizontalAlignment="Right"/>
+                  <TextBlock Grid.Column="3" Classes="label" FontSize="11" Text="Ghi chú" HorizontalAlignment="Right"/>
+                </Grid>
+              </Border>
+              <ItemsControl x:Name="CompareSpecList"
+                            Grid.Row="1"
+                            ItemsSource="{Binding Trajectory.ComparisonRows}"
+                            Focusable="False"
+                            IsHitTestVisible="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BenchmarkComparisonRow">
+                    <Border Classes="specTableRow" Padding="8,4">
+                      <Grid ColumnDefinitions="1.35*,0.8*,0.8*,1*" ColumnSpacing="6">
+                        <TextBlock Grid.Column="0" FontSize="11" Text="{Binding Scenario}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Classes="monoXs" Text="{Binding RmsPos}" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="2" Classes="monoXs" Text="{Binding MaxPos}" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Note}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>
